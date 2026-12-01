@@ -1,0 +1,308 @@
+--- "D:/\345\244\207\344\273\275\346\226\207\344\273\266\345\244\271/2026-11-30-\347\256\200\346\264\201\350\256\276\350\256\241\346\224\266\345\217\243/extensions/\344\274\201\345\276\256\346\224\266.ts"	2026-11-30 16:39:49.349514700 +0800
++++ "C:/Users/b3460/.pi/agent/extensions/\344\274\201\345\276\256\346\224\266.ts"	2026-11-30 18:03:37.098719500 +0800
+@@ -14,16 +14,21 @@
+  *   · 判据唯一真源 `D:/硅基公司/共享/企微工具/值得叫醒.cjs`；回复码唯一真源
+  *     `D:/硅基公司/共享/企微工具/消息流/核心.cjs`。本文件不复制第二套口径。
+  *   · 游标只在唤醒真的交出去后才推进；sendUserMessage 抛错就原地不动，下一轮再来（不重复叫已交出去的）。
+- *   · 心跳：每 30 秒（至多）写一次 `工具/企微/.state/企微收心跳.json`，给 链条体检 判「扩展到底在不在收」。
+- *     写失败只报一行 stderr，绝不影响收消息；退出时不停心跳文件（留下最后时间，体检据 mtime 判停）。
++ *   · 多窗单实例：独立锁账 `工具/企微/.state/企微收锁.jsonl` 只记 claim/release；
++ *     第一条未释放且进程仍活着的 claim 才是 owner。竞争不覆盖旧锁，死进程自动跳过，shutdown 只释放自己。
++ *   · 心跳：只有持锁实例每 30 秒（至多）写一次 `工具/企微/.state/企微收心跳.json`；
++ *     取锁失败/失败复核时绝不写心跳。写失败只报一行 stderr；退出时不留假活心跳。
+  *   · 出错只写一行 stderr，不让扩展把 Pi 带崩。
+  *
++ * 测试根覆盖：只有显式设置 `PI_WECOM_TEST_ROOT` 才改根；默认仍是 `D:/桌面/木婉清`。
++ *
+  * 开关：建 `工具/企微/.state/企微收.off` 即停收（消息不丢、游标不推，删掉即续）。
+  * 关闭整个扩展：把本文件改名/移走，或在 pi 里 `/reload` 后不加载。
+  * 结构照 `私信收.ts`（同门做法）；可测逻辑在 `企微收核心.ts`，单测 `企微收核心.test.ts`。
+  */
+ import fs from "node:fs";
+ import path from "node:path";
++import crypto from "node:crypto";
+ import { createRequire } from "node:module";
+ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+ import {
+@@ -31,6 +36,10 @@
+ 	箱相对路径,
+ 	游标相对路径,
+ 	开关相对路径,
++	锁相对路径,
++	取锁,
++	查锁,
++	释放锁,
+ 	去重窗口,
+ 	是木婉清窗,
+ 	读整箱,
+@@ -45,6 +54,7 @@
+ 	读群表,
+ 	type 合并器,
+ 	type 箱行,
++	type 锁身份,
+ } from "./企微收核心/企微收核心.ts";
+ 
+ const 本文件require = createRequire(import.meta.url);
+@@ -92,13 +102,14 @@
+ const 游标路径 = path.join(根, 游标相对路径);
+ const 开关路径 = path.join(根, 开关相对路径);
+ const 心跳路径 = path.join(根, "工具/企微/.state/企微收心跳.json");
++const 锁路径 = path.join(根, 锁相对路径);
+ const 人表路径 = path.join(根, "工具/企微/人.local.json");
+ const 群表路径 = path.join(根, "工具/企微/群名缓存.local.json");
+ 
+ const 轮询毫秒 = 2000;
+ const 防抖毫秒 = 3000;
+ const 心跳毫秒 = 30_000;
+-const 心跳版本 = "2026-11-30.1";
++const 心跳版本 = "2026-11-30.2";
+ 
+ function 错误文(e: unknown): string {
+ 	const 文 = String((e as { message?: string } | undefined)?.message ?? e ?? "未知")
+@@ -128,7 +139,13 @@
+ 	let 回复码生成器: ((r: unknown) => string) | null = null;
+ 	let 启动时间 = "";
+ 	let 当前cwd = "";
++	let 当前sessionId = "";
++	let 会话文件 = "";
+ 	let 上次心跳 = 0;
++	let 锁令牌 = "";
++	let 已持锁 = false;
++	let 已初始化 = false;
++	let 上次锁提示 = "";
+ 
+ 	const 报 = (行: string) => {
+ 		try {
+@@ -138,12 +155,76 @@
+ 		}
+ 	};
+ 
++	function 报锁(状态: string, 原因: string) {
++		const 标 = `${状态}:${原因}`;
++		if (标 === 上次锁提示) return;
++		上次锁提示 = 标;
++		if (状态 === "busy") 报(`另一实例持锁（${原因}）；本实例待命，不写心跳`);
++		else 报(`⛔ 接收锁不可用（${原因}）；本实例不收、不写心跳`);
++	}
++
++	function 锁身份(): 锁身份 {
++		if (!锁令牌) 锁令牌 = crypto.randomUUID();
++		return {
++			token: 锁令牌,
++			pid: process.pid,
++			cwd: 当前cwd,
++			sessionId: 当前sessionId,
++			sessionFile: 会话文件,
++			会话启动: 启动时间,
++			进程启动: new Date(Math.round(Date.now() - process.uptime() * 1000)).toISOString(),
++		};
++	}
++
++	function 放开锁() {
++		已持锁 = false;
++		已初始化 = false;
++		if (!锁令牌) return;
++		const 结果 = 释放锁(锁路径, 锁令牌);
++		if (结果.ok) {
++			锁令牌 = "";
++			上次锁提示 = "";
++		} else {
++			报锁("error", `shutdown 释放失败：${结果.原因 ?? "未知"}`);
++		}
++	}
++
++	function 失去锁(原因: string) {
++		已持锁 = false;
++		已初始化 = false;
++		合并 = null; // 未发批次不推游标；重新持锁时从盘上游标重建
++		报锁("lost", 原因);
++	}
++
++	function 确保锁(): boolean {
++		if (!锁令牌) 锁令牌 = crypto.randomUUID();
++		if (已持锁) {
++			const 复核 = 查锁(锁路径, 锁令牌);
++			if (复核.状态 === "acquired") return true;
++			失去锁(复核.原因 ?? "锁复核失败");
++			if (复核.状态 === "busy") return false;
++		}
++		const 取 = 取锁(锁路径, 锁身份());
++		if (取.状态 === "acquired") {
++			已持锁 = true;
++			已初始化 = false;
++			上次锁提示 = "";
++			return true;
++		}
++		已持锁 = false;
++		已初始化 = false;
++		合并 = null;
++		报锁(取.状态, 取.原因 ?? "未知");
++		return false;
++	}
++
+ 	function 停止() {
+ 		if (定时) {
+ 			clearInterval(定时);
+ 			定时 = null;
+ 		}
+ 		合并 = null; // 没发出去的批不推游标：下次 session 从游标重扫，会再叫（不丢）
++		放开锁();
+ 	}
+ 
+ 	function 写(游: { 已处理行号: number; 最近msgid: string[]; 尾ID: string }) {
+@@ -171,9 +252,9 @@
+ 		写(新);
+ 	}
+ 
+-	/** 心跳只证明「本扩展真在轮询」；2 秒一轮不必都写盘，30 秒至少一次。
+-	 *  写失败只报一行：心跳丢了顶多体检误判，绝不能因此少收一条消息。 */
++	/** 心跳只证明「本实例持锁且真在轮询」；2 秒一轮不必都写盘，30 秒至少一次。 */
+ 	function 写心跳(now = Date.now()) {
++		if (!已持锁) return; // 锁没拿到/刚丢，绝不能写心跳假装自己在收
+ 		if (now - 上次心跳 < 心跳毫秒) return;
+ 		上次心跳 = now; // 失败也到下个 30 秒再试，免得每 2 秒刷一行 stderr
+ 		try {
+@@ -182,6 +263,7 @@
+ 				JSON.stringify({
+ 					pid: process.pid,
+ 					cwd: 当前cwd,
++					sessionId: 当前sessionId,
+ 					启动: 启动时间,
+ 					最后轮询: new Date(now).toISOString(),
+ 					已扫到行: 已处理行号,
+@@ -194,24 +276,56 @@
+ 		}
+ 	}
+ 
++	function 初始化收信() {
++		if (已初始化) return;
++		const 箱 = 读整箱(箱路径);
++		const 旧 = 读游标(游标路径);
++		if (!旧) {
++			// 首次启用或游标坏了：对齐末尾。宁可漏旧，绝不把整份历史重放一遍。
++			已处理行号 = 箱.行们.length;
++			偏移 = 箱.尾偏移;
++			最近msgid = 箱.行们.slice(-去重窗口).map((h) => h.身份证);
++			写({ 已处理行号, 最近msgid, 尾ID: 箱.行们[箱.行们.length - 1]?.身份证 ?? "" });
++			报(`首次启用/游标坏：对齐末尾 ${已处理行号} 行，不重放历史（要看旧信跑 读收件箱.mjs）`);
++		} else {
++			const 位 = 旧.已处理行号;
++			const 对得上 = 位 === 0 || (位 <= 箱.行们.length && 箱.行们[位 - 1]?.身份证 === 旧.尾ID);
++			if (!对得上) {
++				对齐末尾("游标和收件箱对不上（文件被重写/截断）");
++			} else {
++				已处理行号 = 位;
++				偏移 = 箱.行首偏移[位] ?? 箱.尾偏移;
++				最近msgid = 旧.最近msgid;
++			}
++		}
++		合并 = 建防抖合并(防抖毫秒);
++		已初始化 = true;
++	}
++
+ 	function 查一轮() {
+ 		try {
+-			if (!合并) return;
+-			if (fs.existsSync(开关路径)) return; // 活开关：停收，游标不推（消息还在箱里）
+-			写心跳();
++			if (!定时) return;
++			if (fs.existsSync(开关路径)) {
++				if (已持锁) 放开锁();
++				合并 = null; // 停收：游标不推，消息还在箱里
++				return;
++			}
+ 			if (!fs.existsSync(箱路径)) return;
++			if (!确保锁()) return;
++			初始化收信();
++			写心跳();
+ 
+ 			const 取 = 取新行(箱路径, 偏移, 已处理行号);
+ 			if (取.文件变短) {
+-				合并.清空();
++				合并?.清空();
+ 				对齐末尾("收件箱比游标短（被重写/截断）");
+ 				return;
+ 			}
+ 			if (取.行们.length) {
+ 				偏移 = 取.新偏移;
+-				合并.加(取.行们);
++				合并?.加(取.行们);
+ 			}
+-			if (!合并.该发()) return;
++			if (!合并?.该发()) return;
+ 
+ 			const 批 = 合并.预览();
+ 			const 挑 = 挑该叫(批, 值得叫醒, 最近msgid);
+@@ -228,9 +342,18 @@
+ 				群表: 读群表(群表路径),
+ 				静条数: 挑.静.length,
+ 			});
++			const 复核 = 查锁(锁路径, 锁令牌);
++			if (复核.状态 !== "acquired") {
++				失去锁(复核.原因 ?? "发送前锁复核失败");
++				return;
++			}
+ 			try {
+-				if (忙(最近ctx)) pi.sendUserMessage(话, { deliverAs: "steer" });
+-				else pi.sendUserMessage(话);
++				const 投: unknown = 忙(最近ctx)
++					? pi.sendUserMessage(话, { deliverAs: "steer" })
++					: pi.sendUserMessage(话);
++				if (投 && typeof (投 as { catch?: unknown }).catch === "function") {
++					(投 as Promise<void>).catch((e) => 报(`唤醒异步拒绝：${错误文(e)}（游标已交，避免重复叫）`));
++				}
+ 			} catch (e) {
+ 				const 标 = `${批[0].行号}:${批[批.length - 1].行号}`;
+ 				if (标 !== 上次失败标) {
+@@ -252,7 +375,17 @@
+ 		if (!是木婉清窗(cwd)) return; // 只此一家；05/03 等窗一律不碰
+ 		当前cwd = cwd;
+ 		启动时间 = new Date().toISOString();
++		当前sessionId = "";
++		会话文件 = "";
++		try {
++			const sm = (ctx as { sessionManager?: { getSessionId?: () => string; getSessionFile?: () => string | undefined } }).sessionManager;
++			当前sessionId = String(sm?.getSessionId?.() || `session-${process.pid}-${启动时间}`);
++			会话文件 = String(sm?.getSessionFile?.() || "");
++		} catch {
++			当前sessionId = `session-${process.pid}-${启动时间}`;
++		}
+ 		上次心跳 = 0;
++		已初始化 = false;
+ 		if (fs.existsSync(开关路径)) {
+ 			报(`开关在（${开关路径}），本会话不收`);
+ 			return;
+@@ -262,32 +395,9 @@
+ 			return;
+ 		}
+ 		最近ctx = ctx;
+-
+-		const 箱 = 读整箱(箱路径);
+-		const 旧 = 读游标(游标路径);
+-		if (!旧) {
+-			// 首次启用或游标坏了：对齐末尾。宁可漏旧，绝不把整份历史重放一遍（03 号 2026-11-25 的教训）。
+-			已处理行号 = 箱.行们.length;
+-			偏移 = 箱.尾偏移;
+-			最近msgid = 箱.行们.slice(-去重窗口).map((h) => h.身份证);
+-			写({ 已处理行号, 最近msgid, 尾ID: 箱.行们[箱.行们.length - 1]?.身份证 ?? "" });
+-			报(`首次启用/游标坏：对齐末尾 ${已处理行号} 行，不重放历史（要看旧信跑 读收件箱.mjs）`);
+-		} else {
+-			const 位 = 旧.已处理行号;
+-			const 对得上 = 位 === 0 || (位 <= 箱.行们.length && 箱.行们[位 - 1]?.身份证 === 旧.尾ID);
+-			if (!对得上) {
+-				对齐末尾("游标和收件箱对不上（文件被重写/截断）");
+-			} else {
+-				已处理行号 = 位;
+-				偏移 = 箱.行首偏移[位] ?? 箱.尾偏移;
+-				最近msgid = 旧.最近msgid;
+-			}
+-		}
+-
+-		合并 = 建防抖合并(防抖毫秒);
+-		查一轮(); // 补「框关着/上一会话」期间到的：有游标就只补新的
+ 		定时 = setInterval(() => 查一轮(), 轮询毫秒);
+ 		(定时 as { unref?: () => void }).unref?.();
++		查一轮(); // 先取锁；只有 owner 才初始化游标、写心跳、收消息
+ 	}
+ 
+ 	pi.on("session_start", async (_e, ctx) => {

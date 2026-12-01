@@ -1,0 +1,8 @@
+{
+  "阶段结论": "FAIL",
+  "测试根": "C:\\Users\\b3460\\AppData\\Local\\Temp\\企微收-真窗验收-p98xXZ",
+  "错误": "Error: 等待超时：扩展持锁并写心跳/游标；测试根=C:\\Users\\b3460\\AppData\\Local\\Temp\\企微收-真窗验收-p98xXZ\n    at waitFor (file:///C:/Users/b3460/.pi/agent/extensions/%E4%BC%81%E5%BE%AE%E6%94%B6%E6%A0%B8%E5%BF%83/%E4%BC%81%E5%BE%AE%E6%94%B6%E7%9C%9F%E7%AA%97%E9%AA%8C%E6%94%B6.mjs:91:8)\n    at async file:///C:/Users/b3460/.pi/agent/extensions/%E4%BC%81%E5%BE%AE%E6%94%B6%E6%A0%B8%E5%BF%83/%E4%BC%81%E5%BE%AE%E6%94%B6%E7%9C%9F%E7%AA%97%E9%AA%8C%E6%94%B6.mjs:155:2",
+  "唤醒次数": 0,
+  "助手输出": [],
+  "最近事件": []
+}

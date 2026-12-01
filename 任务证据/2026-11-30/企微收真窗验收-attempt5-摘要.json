@@ -1,0 +1,249 @@
+{
+  "阶段结论": "FAIL",
+  "测试根": "C:\\Users\\b3460\\AppData\\Local\\Temp\\企微收-真窗验收-G02sNz",
+  "错误": "Error: 真实 inbox/游标/心跳发生变化：{\"真实前\":{\"工具/企微/收件箱/inbox.jsonl\":{\"exists\":true,\"size\":1969604,\"mtime\":\"2026-11-30T08:16:30.497Z\",\"sha256\":\"41c307da8848cf86bdc05a4ffb515d83ce0bd3325effcec63ffed9eb71eff5b0\"},\"工具/企微/收件箱/已读位置.json\":{\"exists\":true,\"size\":66,\"mtime\":\"2026-11-30T09:19:28.929Z\",\"sha256\":\"d53f20ad938b03ca8a5295869e9aa93b9952c6e220099b7b36ea6a6e55f350a3\"},\"工具/企微/.state/扩展唤醒游标.json\":{\"exists\":true,\"size\":1876,\"mtime\":\"2026-11-30T09:18:51.091Z\",\"sha256\":\"609e8a5b79601dd9536195e28675408ccd8cbe60c19e3910016ae08cb45929e5\"},\"工具/企微/.state/企微收心跳.json\":{\"exists\":true,\"size\":191,\"mtime\":\"2026-11-30T10:19:04.686Z\",\"sha256\":\"96692e7c771ce8c27e7425bca5c3739f684202e3893e80af0218aba649d5956e\"}},\"真实后\":{\"工具/企微/收件箱/inbox.jsonl\":{\"exists\":true,\"size\":1969604,\"mtime\":\"2026-11-30T08:16:30.497Z\",\"sha256\":\"41c307da8848cf86bdc05a4ffb515d83ce0bd3325effcec63ffed9eb71eff5b0\"},\"工具/企微/收件箱/已读位置.json\":{\"exists\":true,\"size\":66,\"mtime\":\"2026-11-30T09:19:28.929Z\",\"sha256\":\"d53f20ad938b03ca8a5295869e9aa93b9952c6e220099b7b36ea6a6e55f350a3\"},\"工具/企微/.state/扩展唤醒游标.json\":{\"exists\":true,\"size\":1876,\"mtime\":\"2026-11-30T09:18:51.091Z\",\"sha256\":\"609e8a5b79601dd9536195e28675408ccd8cbe60c19e3910016ae08cb45929e5\"},\"工具/企微/.state/企微收心跳.json\":{\"exists\":true,\"size\":191,\"mtime\":\"2026-11-30T10:19:34.809Z\",\"sha256\":\"a589c62e01b4918e09bc3f322d6bb5e6c1d9695929b4d08a52f53fa921158864\"}}}\n    at file:///C:/Users/b3460/.pi/agent/extensions/%E4%BC%81%E5%BE%AE%E6%94%B6%E6%A0%B8%E5%BF%83/%E4%BC%81%E5%BE%AE%E6%94%B6%E7%9C%9F%E7%AA%97%E9%AA%8C%E6%94%B6.mjs:230:57",
+  "唤醒次数": 1,
+  "助手输出": [
+    "WECOM_SINGLETON_E2E_PASS"
+  ],
+  "最近事件": [
+    {
+      "type": "message_update",
+      "assistantMessageEvent": {
+        "type": "text_end",
+        "contentIndex": 1,
+        "content": "WECOM_SINGLETON_E2E_PASS",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "We need answer only WECOM_SINGLETON_E2E_PASS. No tools.",
+              "thinkingSignature": "reasoning_content"
+            },
+            {
+              "type": "text",
+              "text": "WECOM_SINGLETON_E2E_PASS"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "opencode-go",
+          "model": "deepseek-v4.1-flash",
+          "usage": {
+            "input": 249,
+            "output": 34,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "reasoning": 20,
+            "totalTokens": 283,
+            "cost": {
+              "input": 0.00003735,
+              "output": 0.000020399999999999998,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0.000057749999999999994,
+              "totalFromProvider": false
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 1796033979907,
+          "responseId": "gw-bb0d671f254-b2d266",
+          "rawStopReason": "stop",
+          "durationMs": 2049,
+          "thinkingLevel": "low"
+        }
+      },
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "We need answer only WECOM_SINGLETON_E2E_PASS. No tools.",
+            "thinkingSignature": "reasoning_content"
+          },
+          {
+            "type": "text",
+            "text": "WECOM_SINGLETON_E2E_PASS"
+          }
+        ],
+        "api": "openai-completions",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "input": 249,
+          "output": 34,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 20,
+          "totalTokens": 283,
+          "cost": {
+            "input": 0.00003735,
+            "output": 0.000020399999999999998,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.000057749999999999994,
+            "totalFromProvider": false
+          }
+        },
+        "stopReason": "stop",
+        "timestamp": 1796033979907,
+        "responseId": "gw-bb0d671f254-b2d266",
+        "rawStopReason": "stop",
+        "durationMs": 2049
+      }
+    },
+    {
+      "type": "message_end",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "We need answer only WECOM_SINGLETON_E2E_PASS. No tools.",
+            "thinkingSignature": "reasoning_content"
+          },
+          {
+            "type": "text",
+            "text": "WECOM_SINGLETON_E2E_PASS"
+          }
+        ],
+        "api": "openai-completions",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "input": 249,
+          "output": 34,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 20,
+          "totalTokens": 283,
+          "cost": {
+            "input": 0.00003735,
+            "output": 0.000020399999999999998,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.000057749999999999994,
+            "totalFromProvider": false
+          }
+        },
+        "stopReason": "stop",
+        "timestamp": 1796033979907,
+        "responseId": "gw-bb0d671f254-b2d266",
+        "rawStopReason": "stop",
+        "durationMs": 2049,
+        "thinkingLevel": "low"
+      }
+    },
+    {
+      "type": "turn_end",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "We need answer only WECOM_SINGLETON_E2E_PASS. No tools.",
+            "thinkingSignature": "reasoning_content"
+          },
+          {
+            "type": "text",
+            "text": "WECOM_SINGLETON_E2E_PASS"
+          }
+        ],
+        "api": "openai-completions",
+        "provider": "opencode-go",
+        "model": "deepseek-v4.1-flash",
+        "usage": {
+          "input": 249,
+          "output": 34,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "reasoning": 20,
+          "totalTokens": 283,
+          "cost": {
+            "input": 0.00003735,
+            "output": 0.000020399999999999998,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0.000057749999999999994,
+            "totalFromProvider": false
+          }
+        },
+        "stopReason": "stop",
+        "timestamp": 1796033979907,
+        "responseId": "gw-bb0d671f254-b2d266",
+        "rawStopReason": "stop",
+        "durationMs": 2049,
+        "thinkingLevel": "low"
+      },
+      "toolResults": []
+    },
+    {
+      "type": "agent_end",
+      "messages": [
+        {
+          "role": "system",
+          "content": "",
+          "sections": {
+            "preamble": "你是企微收隔离验收模型。看到【企微·新消息】时也只输出 WECOM_SINGLETON_E2E_PASS，不要解释，不要调用或模拟任何工具，不要执行回复码/发企微命令。",
+            "cwd": "<cwd>\nC:/Users/b3460/AppData/Local/Temp/企微收-真窗验收-G02sNz/木婉清\n</cwd>"
+          },
+          "timestamp": 1796033979187
+        },
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "【企微·新消息 1 条】收到就回，别晾着：\n· 11-30 18:19 群聊·验收员：@工作秘书·木婉清 selftest 禁发企微，只输出 WECOM_SINGLETON_E2E_PASS　回复码 R-858D42E41549\n回法：cd \"D:/桌面/木婉清/工具/企微\" && node 发企微.cjs --回 <上面那条的回复码> --file 回.txt --send（按条原路回，一条一码）"
+            }
+          ],
+          "timestamp": 1796033979187
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "We need answer only WECOM_SINGLETON_E2E_PASS. No tools.",
+              "thinkingSignature": "reasoning_content"
+            },
+            {
+              "type": "text",
+              "text": "WECOM_SINGLETON_E2E_PASS"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "opencode-go",
+          "model": "deepseek-v4.1-flash",
+          "usage": {
+            "input": 249,
+            "output": 34,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "reasoning": 20,
+            "totalTokens": 283,
+            "cost": {
+              "input": 0.00003735,
+              "output": 0.000020399999999999998,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0.000057749999999999994,
+              "totalFromProvider": false
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 1796033979907,
+          "responseId": "gw-bb0d671f254-b2d266",
+          "rawStopReason": "stop",
+          "durationMs": 2049,
+          "thinkingLevel": "low"
+        }
+      ],
+      "willRetry": false
+    },
+    {
+      "type": "agent_settled",
+      "aborted": false
+    }
+  ]
+}

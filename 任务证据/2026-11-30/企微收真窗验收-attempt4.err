@@ -1,0 +1,4 @@
+阶段结论：FAIL
+Error: 等待超时：助手输出固定验收词并 settled；测试根=C:\Users\b3460\AppData\Local\Temp\企微收-真窗验收-zzG47a
+    at waitFor (file:///C:/Users/b3460/.pi/agent/extensions/%E4%BC%81%E5%BE%AE%E6%94%B6%E6%A0%B8%E5%BF%83/%E4%BC%81%E5%BE%AE%E6%94%B6%E7%9C%9F%E7%AA%97%E9%AA%8C%E6%94%B6.mjs:91:8)
+    at async file:///C:/Users/b3460/.pi/agent/extensions/%E4%BC%81%E5%BE%AE%E6%94%B6%E6%A0%B8%E5%BF%83/%E4%BC%81%E5%BE%AE%E6%94%B6%E7%9C%9F%E7%AA%97%E9%AA%8C%E6%94%B6.mjs:207:2

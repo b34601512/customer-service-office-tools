@@ -1,0 +1,5 @@
+PASS 全局扩展实际加载=C:\Users\b3460\.pi\agent\extensions\企微收.ts
+PASS 真实Pi进程 pid=45288 session=01a22bf2-d09c-7023-a6c9-f8b1e196f31c 临时箱行数=3458
+PASS enter_chat 不唤醒；唤醒游标 3458->3459
+验收摘要=D:\桌面\木婉清\任务证据\2026-11-30\企微收真窗验收-摘要.json
+临时证据保留=C:\Users\b3460\AppData\Local\Temp\企微收-真窗验收-zzG47a

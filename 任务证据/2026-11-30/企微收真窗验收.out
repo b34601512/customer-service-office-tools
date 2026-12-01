@@ -1,0 +1,11 @@
+PASS 全局扩展实际加载=C:\Users\b3460\.pi\agent\extensions\企微收.ts
+PASS 真实Pi进程 pid=43924 session=01a22bf9-4f5e-7503-a948-e52a95bc7be0 临时箱行数=3458
+PASS enter_chat 不唤醒；唤醒游标 3458->3459
+PASS sendUserMessage 真进会话；回复码=R-73D92DDF889A；助手输出=WECOM_SINGLETON_E2E_PASS；工具调用=0
+PASS 同 msgid 第二次不唤醒；唤醒游标=3461
+PASS 唤醒游标前进；临时已读与真实 inbox/已读/唤醒游标哈希未变；外部真实 owner PID 51164 正常刷新，本测试未写
+PASS 会话证据=C:\Users\b3460\AppData\Local\Temp\企微收-真窗验收-ZqpeAv\sessions\2026-11-30T10-21-28-799Z_01a22bf9-4f5e-7503-a948-e52a95bc7be0.jsonl
+PASS 真实 session_shutdown 释放自己的锁；reload 新实例重新接管
+阶段结论：PASS
+验收摘要=D:\桌面\木婉清\任务证据\2026-11-30\企微收真窗验收-摘要.json
+临时证据保留=C:\Users\b3460\AppData\Local\Temp\企微收-真窗验收-ZqpeAv

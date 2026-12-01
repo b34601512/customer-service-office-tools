@@ -1,0 +1,5 @@
+[企微收] 收件箱还没建：C:\Users\b3460\AppData\Local\Temp\企微收-真窗验收-tNSZna\工具\企微\收件箱\inbox.jsonl，本会话不收（建好后重开/重载即可）
+阶段结论：FAIL
+Error: 等待超时：扩展持锁并写心跳/游标；测试根=C:\Users\b3460\AppData\Local\Temp\企微收-真窗验收-tNSZna
+    at waitFor (file:///C:/Users/b3460/.pi/agent/extensions/%E4%BC%81%E5%BE%AE%E6%94%B6%E6%A0%B8%E5%BF%83/%E4%BC%81%E5%BE%AE%E6%94%B6%E7%9C%9F%E7%AA%97%E9%AA%8C%E6%94%B6.mjs:91:8)
+    at async file:///C:/Users/b3460/.pi/agent/extensions/%E4%BC%81%E5%BE%AE%E6%94%B6%E6%A0%B8%E5%BF%83/%E4%BC%81%E5%BE%AE%E6%94%B6%E7%9C%9F%E7%AA%97%E9%AA%8C%E6%94%B6.mjs:156:2

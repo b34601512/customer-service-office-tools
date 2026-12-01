@@ -1,0 +1,104 @@
+--- "D:/\345\244\207\344\273\275\346\226\207\344\273\266\345\244\271/2026-11-30-\347\256\200\346\264\201\350\256\276\350\256\241\346\224\266\345\217\243/extensions/\344\274\201\345\276\256\346\224\266\346\240\270\345\277\203/\344\274\201\345\276\256\346\224\266\346\240\270\345\277\203.test.ts"	2026-11-30 16:31:49.899330200 +0800
++++ "C:/Users/b3460/.pi/agent/extensions/\344\274\201\345\276\256\346\224\266\346\240\270\345\277\203/\344\274\201\345\276\256\346\224\266\346\240\270\345\277\203.test.ts"	2026-11-30 18:04:16.992726900 +0800
+@@ -29,12 +29,16 @@
+ 	写游标,
+ 	推进游标,
+ 	挑该叫,
++	取锁,
++	查锁,
++	释放锁,
+ 	拼唤醒话,
+ 	建防抖合并,
+ 	显示时间,
+ 	摘要,
+ 	type 箱行,
+ 	type 游标,
++	type 锁身份,
+ } from "./企微收核心.ts";
+ 
+ const 本文件require = createRequire(import.meta.url);
+@@ -98,12 +102,12 @@
+ });
+ 
+ test("① 只对木婉清窗生效：本家与子目录算，像前缀的别家不算", () => {
+-	assert.equal(是木婉清窗("D:\\桌面\\木婉清"), true);
+-	assert.equal(是木婉清窗("D:/桌面/木婉清/"), true);
+-	assert.equal(是木婉清窗("d:\\桌面\\木婉清\\工具\\企微"), true);
+-	assert.equal(是木婉清窗("D:/桌面/木婉清2"), false);
+-	assert.equal(是木婉清窗("D:/桌面/王语嫣"), false);
+-	assert.equal(是木婉清窗("C:/Users/b3460/.pi/agent/extensions"), false);
++	assert.equal(是木婉清窗("D:\\桌面\\木婉清", "D:/桌面/木婉清"), true);
++	assert.equal(是木婉清窗("D:/桌面/木婉清/", "D:/桌面/木婉清"), true);
++	assert.equal(是木婉清窗("d:\\桌面\\木婉清\\工具\\企微", "D:/桌面/木婉清"), true);
++	assert.equal(是木婉清窗("D:/桌面/木婉清2", "D:/桌面/木婉清"), false);
++	assert.equal(是木婉清窗("D:/桌面/王语嫣", "D:/桌面/木婉清"), false);
++	assert.equal(是木婉清窗("C:/Users/b3460/.pi/agent/extensions", "D:/桌面/木婉清"), false);
+ });
+ 
+ test("② 读整箱只认完整行；增量取新行；末尾半行等写完", () => {
+@@ -258,3 +262,65 @@
+ 	const 再挑 = 挑该叫(箱.行们, 共享判据, 回?.最近msgid ?? []);
+ 	assert.equal(再挑.唤.length, 0); // 同一条不再叫第二遍
+ });
++
++function 锁身份(token: string, pid: number, sessionId: string): 锁身份 {
++	return {
++		token,
++		pid,
++		cwd: `D:/临时/木婉清-${pid}`,
++		sessionId,
++		sessionFile: `D:/临时/sessions/${sessionId}.jsonl`,
++		会话启动: "2026-11-30T10:00:00.000Z",
++		进程启动: "2026-11-30T09:00:00.000Z",
++	};
++}
++
++test("⑨ 锁竞争：先 append 的活实例唯一持锁；后实例不能释放别人的锁", () => {
++	const 文件 = path.join(临时目录(), ".state", "企微收锁.jsonl");
++	const 活 = new Set([101, 102]);
++	const 存活 = (pid: number) => 活.has(pid);
++	const 甲 = 锁身份("lock-a", 101, "session-a");
++	const 乙 = 锁身份("lock-b", 102, "session-b");
++
++	assert.equal(取锁(文件, 甲, 存活).状态, "acquired");
++	const 抢 = 取锁(文件, 乙, 存活);
++	assert.equal(抢.状态, "busy");
++	assert.equal(抢.拥有者?.token, "lock-a");
++	assert.equal(释放锁(文件, 乙.token, 存活).ok, true); // 乙没有 claim，不动甲
++	assert.equal(查锁(文件, 甲.token, 存活).状态, "acquired");
++});
++
++test("⑩ 持锁进程死亡后下个实例接管；正常 shutdown 只释放自己的锁", () => {
++	const 文件 = path.join(临时目录(), ".state", "企微收锁.jsonl");
++	const 活 = new Set([201, 202, 203]);
++	const 存活 = (pid: number) => 活.has(pid);
++	const 甲 = 锁身份("lock-dead", 201, "session-dead");
++	const 乙 = 锁身份("lock-next", 202, "session-next");
++	const 丙 = 锁身份("lock-third", 203, "session-third");
++
++	assert.equal(取锁(文件, 甲, 存活).状态, "acquired");
++	assert.equal(取锁(文件, 乙, 存活).状态, "busy");
++	活.delete(201); // 模拟持锁进程死亡，不杀任何真实进程
++	assert.equal(取锁(文件, 乙, 存活).状态, "acquired");
++
++	assert.equal(释放锁(文件, 甲.token, 存活).ok, true); // 旧实例补 release 也不能碰乙
++	assert.equal(查锁(文件, 乙.token, 存活).状态, "acquired");
++	assert.equal(释放锁(文件, 乙.token, 存活).ok, true);
++	assert.equal(取锁(文件, 丙, 存活).状态, "acquired");
++});
++
++test("⑪ 锁账坏/锁路径不可写时明确失败，绝不覆盖旧账或假装接管", () => {
++	const 目录 = 临时目录();
++	const 文件 = path.join(目录, ".state", "企微收锁.jsonl");
++	fs.mkdirSync(path.dirname(文件), { recursive: true });
++	fs.writeFileSync(文件, "{坏 JSON\n", "utf8");
++	const 身份 = 锁身份("lock-error", 301, "session-error");
++	const 结果 = 取锁(文件, 身份, () => true);
++	assert.equal(结果.状态, "error");
++	assert.match(结果.原因 ?? "", /坏 JSON/);
++	assert.equal(fs.readFileSync(文件, "utf8"), "{坏 JSON\n");
++
++	const 目录锁 = path.join(临时目录(), ".state", "企微收锁.jsonl");
++	fs.mkdirSync(目录锁, { recursive: true });
++	assert.equal(取锁(目录锁, 身份, () => true).状态, "error");
++});

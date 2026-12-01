@@ -1,0 +1,863 @@
+{
+  "url": "https://mms.pinduoduo.com/aftersales/aftersale_list",
+  "title": "售后工作台",
+  "loginPage": false,
+  "bodyHead": "商家后台\n常用功能\n商品工具-商品答疑\n最近搜索清空\n商品答疑\n同行都在问\n为什么大促活动没有打标商家怎么主动联系买家什么是活动商品推广为什么被限制如何设置日常跨店满返3分钟人工回复率的考核标准是什么怎么优化负向反馈指标被判定延迟发货的订单还需要发货吗618年中大促什么是满2件折扣？如何设置\n售后风险防控\n1\n可申诉订单\n11\n待商家处理售后\n16\n跨境/社区团购\n跨境电商卖家招募\nTEMU半托管电商卖家招募\n签约入驻\n网格仓/服务站招募\n有仓储配送资源？报名网格站，盘活线下资源\n前往报名\n客户端\n手机App\n随时随地经营，生意一手掌握\n最新版本：V7.6.0\n更新时间：2026年11月25日\n手机App已支持鸿蒙系统\nWindows客户端\n高效客服工具，多店同时经营\n最新版本：V3.7.6\n更新时间：2026年11月24日\nMac客户端\n多店高效经营，消息实时触达\n最新版本：V1.0.25\n更新时间：2026年11月27日\n查看客户端下载详情\n规则中心\nDEDAKJ医疗器械官方旗舰店\ndedakj旗舰店:小黛(黎路遥)\n账号信息\n店铺信息\n店铺二维码\n退出当前账号\n登录其他账号需先退出当前账号\n后台首页\n常用功能\n管理\n常用功能可拖拽排序了\n发布新商品\n订单查询\n售后工作台\n16\nTEMU入驻\n发货管理\n订单查询打单工具\n2\n官方ERP包裹中心发货中心订单开票\n1\n物流工具电子面单物流概况报备额度物流异常发货权益商家寄件偏远大件\n售后管理\n售后工作台\n16\n工单管理商家举证消费者体验极速退款小额打款拦截快递挽单工具降退款督导\n商品管理\n商品列表评价管理发布新商品价格管理商品体检商品素材商品工具机会商品供货管理国补商品领航员政府消费券品质诊断优店优品\n流量运营\n品牌权益合资优惠限量上大促全店报名多活动全站营销\n多多招财\n推广概况商品推广全店托管直播推广明星店铺推广报表推广工具推广账户营销书院\n数据中心\n商品数据交易数据服务数据经营总览流量数据粉丝数据\n店铺营销\n营销活动营销工具多多视频新客立减营销竞价多多直播平台招标短信营销膨胀券店铺会员平台优惠\n商家权益保护\n规则更新低价预警异常单申诉售后申诉评价举报知识产权店铺升降级意见反馈\n账户资金\n资金中心对账中心保证金消费者补偿资金限制发票管理营销结算\n店铺管理\n违规信息订单申诉退店店铺信息图片空间子账号管理店铺装修店铺页设置防控中心安全风险新店管理每日巡店种草动态\n多多客服\n客服数据实时管理客服工具聊天记录消息设置客服机器人服务助手头像昵称\n多多进宝\n进宝首页推广设置爆品活动推广效果招商团长营销账户\n采购管理\n批发采购采购订单\n品牌管理\n拼内购\n成长中心\n规则中心拼多多课堂营销书院帮助中心勋章馆能力认证\n商家服务市场\n我的服务我的授权服务市场服务评价服务订单\n售后工作台\n退款/售后\n售后小助手\n售后设置\n降商品售",
+  "quickFilterCount": 50,
+  "quick": [
+    {
+      "tag": "DIV",
+      "cls": "Grid_row_5-163-0 Grid_rowHorizontal_5-163-0 Grid_rowJustifyStart_5-163-0   MmsUiQuickFilter___wrapper___1yM5f2-133-0",
+      "text": "快速筛选订单 投诉预警2 待取件即将逾期0 待处理即将逾期0 待商家取件0 待商家处理16 待举证即将逾期0 平台介入待商家处理0 待商家举证0 买家催处理0 ",
+      "w": 1565,
+      "h": 132,
+      "x": 244,
+      "y": 819
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___label___3AN5b2-133-0",
+      "text": "快速筛选订单",
+      "w": 120,
+      "h": 92,
+      "x": 244,
+      "y": 843
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "投诉预警2",
+      "w": 158,
+      "h": 42,
+      "x": 364,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardChecked_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "投诉预警2",
+      "w": 158,
+      "h": 42,
+      "x": 364,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0 MmsUiQuickFilter___checked___3cUiW2-133-0",
+      "text": "投诉预警2",
+      "w": 156,
+      "h": 40,
+      "x": 365,
+      "y": 836
+    },
+    {
+      "tag": "SPAN",
+      "cls": "MmsUiQuickFilter___count___2DEkC2-133-0 MmsUiQuickFilter___countWarning___me9Ud2-133-0",
+      "text": "2",
+      "w": 6,
+      "h": 16,
+      "x": 472,
+      "y": 848
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "待取件即将逾期0",
+      "w": 158,
+      "h": 42,
+      "x": 534,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "待取件即将逾期0",
+      "w": 158,
+      "h": 42,
+      "x": 534,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "待取件即将逾期0",
+      "w": 156,
+      "h": 40,
+      "x": 535,
+      "y": 836
+    },
+    {
+      "tag": "SPAN",
+      "cls": "MmsUiQuickFilter___count___2DEkC2-133-0 MmsUiQuickFilter___countWarning___me9Ud2-133-0",
+      "text": "0",
+      "w": 6,
+      "h": 16,
+      "x": 663,
+      "y": 848
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "待处理即将逾期0",
+      "w": 158,
+      "h": 42,
+      "x": 704,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "待处理即将逾期0",
+      "w": 158,
+      "h": 42,
+      "x": 704,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "待处理即将逾期0",
+      "w": 156,
+      "h": 40,
+      "x": 705,
+      "y": 836
+    },
+    {
+      "tag": "SPAN",
+      "cls": "MmsUiQuickFilter___count___2DEkC2-133-0 MmsUiQuickFilter___countWarning___me9Ud2-133-0",
+      "text": "0",
+      "w": 6,
+      "h": 16,
+      "x": 833,
+      "y": 848
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "待商家取件0",
+      "w": 158,
+      "h": 42,
+      "x": 874,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "待商家取件0",
+      "w": 158,
+      "h": 42,
+      "x": 874,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "待商家取件0",
+      "w": 156,
+      "h": 40,
+      "x": 875,
+      "y": 836
+    },
+    {
+      "tag": "SPAN",
+      "cls": "MmsUiQuickFilter___count___2DEkC2-133-0 MmsUiQuickFilter___countWarning___me9Ud2-133-0",
+      "text": "0",
+      "w": 6,
+      "h": 16,
+      "x": 989,
+      "y": 848
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "待商家处理16",
+      "w": 158,
+      "h": 42,
+      "x": 1044,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "待商家处理16",
+      "w": 158,
+      "h": 42,
+      "x": 1044,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "待商家处理16",
+      "w": 156,
+      "h": 40,
+      "x": 1045,
+      "y": 836
+    },
+    {
+      "tag": "SPAN",
+      "cls": "MmsUiQuickFilter___count___2DEkC2-133-0 MmsUiQuickFilter___countWarning___me9Ud2-133-0",
+      "text": "16",
+      "w": 13,
+      "h": 16,
+      "x": 1156,
+      "y": 848
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "待举证即将逾期0",
+      "w": 158,
+      "h": 42,
+      "x": 1214,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "待举证即将逾期0",
+      "w": 158,
+      "h": 42,
+      "x": 1214,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "待举证即将逾期0",
+      "w": 156,
+      "h": 40,
+      "x": 1215,
+      "y": 836
+    },
+    {
+      "tag": "SPAN",
+      "cls": "MmsUiQuickFilter___count___2DEkC2-133-0 MmsUiQuickFilter___countWarning___me9Ud2-133-0",
+      "text": "0",
+      "w": 6,
+      "h": 16,
+      "x": 1343,
+      "y": 848
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "平台介入待商家处理0",
+      "w": 158,
+      "h": 42,
+      "x": 1384,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "平台介入待商家处理0",
+      "w": 158,
+      "h": 42,
+      "x": 1384,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "平台介入待商家处理0",
+      "w": 156,
+      "h": 40,
+      "x": 1385,
+      "y": 836
+    },
+    {
+      "tag": "SPAN",
+      "cls": "MmsUiQuickFilter___count___2DEkC2-133-0 MmsUiQuickFilter___countWarning___me9Ud2-133-0",
+      "text": "0",
+      "w": 6,
+      "h": 16,
+      "x": 1527,
+      "y": 848
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "待商家举证0",
+      "w": 158,
+      "h": 42,
+      "x": 1554,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "待商家举证0",
+      "w": 158,
+      "h": 42,
+      "x": 1554,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "待商家举证0",
+      "w": 156,
+      "h": 40,
+      "x": 1555,
+      "y": 836
+    },
+    {
+      "tag": "SPAN",
+      "cls": "MmsUiQuickFilter___count___2DEkC2-133-0 MmsUiQuickFilter___countWarning___me9Ud2-133-0",
+      "text": "0",
+      "w": 6,
+      "h": 16,
+      "x": 1669,
+      "y": 848
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "买家催处理0",
+      "w": 158,
+      "h": 42,
+      "x": 364,
+      "y": 893
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "买家催处理0",
+      "w": 158,
+      "h": 42,
+      "x": 364,
+      "y": 893
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "买家催处理0",
+      "w": 156,
+      "h": 40,
+      "x": 365,
+      "y": 894
+    },
+    {
+      "tag": "SPAN",
+      "cls": "MmsUiQuickFilter___count___2DEkC2-133-0 MmsUiQuickFilter___countWarning___me9Ud2-133-0",
+      "text": "0",
+      "w": 6,
+      "h": 16,
+      "x": 479,
+      "y": 906
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "平台处理中1",
+      "w": 158,
+      "h": 42,
+      "x": 534,
+      "y": 893
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "平台处理中1",
+      "w": 158,
+      "h": 42,
+      "x": 534,
+      "y": 893
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "平台处理中1",
+      "w": 156,
+      "h": 40,
+      "x": 535,
+      "y": 894
+    },
+    {
+      "tag": "SPAN",
+      "cls": "MmsUiQuickFilter___count___2DEkC2-133-0 MmsUiQuickFilter___countWarning___me9Ud2-133-0",
+      "text": "1",
+      "w": 6,
+      "h": 16,
+      "x": 649,
+      "y": 906
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "待买家处理6",
+      "w": 158,
+      "h": 42,
+      "x": 704,
+      "y": 893
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "待买家处理6",
+      "w": 158,
+      "h": 42,
+      "x": 704,
+      "y": 893
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "待买家处理6",
+      "w": 156,
+      "h": 40,
+      "x": 705,
+      "y": 894
+    },
+    {
+      "tag": "SPAN",
+      "cls": "MmsUiQuickFilter___count___2DEkC2-133-0 MmsUiQuickFilter___countWarning___me9Ud2-133-0",
+      "text": "6",
+      "w": 6,
+      "h": 16,
+      "x": 819,
+      "y": 906
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "退货待处理15",
+      "w": 158,
+      "h": 42,
+      "x": 874,
+      "y": 893
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "退货待处理15",
+      "w": 158,
+      "h": 42,
+      "x": 874,
+      "y": 893
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "退货待处理15",
+      "w": 156,
+      "h": 40,
+      "x": 875,
+      "y": 894
+    },
+    {
+      "tag": "SPAN",
+      "cls": "MmsUiQuickFilter___count___2DEkC2-133-0 MmsUiQuickFilter___countWarning___me9Ud2-133-0",
+      "text": "15",
+      "w": 13,
+      "h": 16,
+      "x": 986,
+      "y": 906
+    }
+  ],
+  "complainHits": [
+    {
+      "tag": "DIV",
+      "cls": "",
+      "text": "商家后台 常用功能 商品工具-商品答疑 最近搜索清空 商品答疑 同行都在问 为什么大促活动没有打标商家怎么主动联系买家什么是活动商品推广为什么被限制如何设置日常",
+      "w": 1905,
+      "h": 1916,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "tag": "DIV",
+      "cls": "_msfe_container fluid",
+      "text": "商家后台 常用功能 商品工具-商品答疑 最近搜索清空 商品答疑 同行都在问 为什么大促活动没有打标商家怎么主动联系买家什么是活动商品推广为什么被限制如何设置日常",
+      "w": 1905,
+      "h": 1916,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "tag": "DIV",
+      "cls": "_msfe_body",
+      "text": "后台首页 常用功能 管理 常用功能可拖拽排序了 发布新商品 订单查询 售后工作台 16 TEMU入驻 发货管理 订单查询打单工具 2 官方ERP包裹中心发货中心",
+      "w": 1841,
+      "h": 1860,
+      "x": 0,
+      "y": 56
+    },
+    {
+      "tag": "DIV",
+      "cls": "_msfe_main_wrapper",
+      "text": "售后工作台 退款/售后 售后小助手 售后设置 降商品售后工具 操作手册退款须知 消费者服务体验分 统计时间：2026-11-29 查看体验分详情 消费者服务体验",
+      "w": 1597,
+      "h": 1860,
+      "x": 228,
+      "y": 56
+    },
+    {
+      "tag": "DIV",
+      "cls": "_msfe_content",
+      "text": "消费者服务体验分 统计时间：2026-11-29 查看体验分详情 消费者服务体验分 2.2/5.0 较前7日 -8.64% 本店铺体验分在同行排名50%-60%",
+      "w": 1597,
+      "h": 1688,
+      "x": 228,
+      "y": 164
+    },
+    {
+      "tag": "DIV",
+      "cls": "_msfe_real_content",
+      "text": "消费者服务体验分 统计时间：2026-11-29 查看体验分详情 消费者服务体验分 2.2/5.0 较前7日 -8.64% 本店铺体验分在同行排名50%-60%",
+      "w": 1565,
+      "h": 1655,
+      "x": 244,
+      "y": 180
+    },
+    {
+      "tag": "DIV",
+      "cls": "",
+      "text": "消费者服务体验分 统计时间：2026-11-29 查看体验分详情 消费者服务体验分 2.2/5.0 较前7日 -8.64% 本店铺体验分在同行排名50%-60%",
+      "w": 1565,
+      "h": 1655,
+      "x": 244,
+      "y": 180
+    },
+    {
+      "tag": "DIV",
+      "cls": "NTB_outerWrapper_5-163-0 NTB_infoWrapper_5-163-0",
+      "text": "投诉预警 因客服未及时帮消费者解决问题，有2笔售后单存在投诉风险，如消费者发起投诉，平台将介入处理。请安抚消费者情绪并尽快处理售后去处理",
+      "w": 1565,
+      "h": 32,
+      "x": 244,
+      "y": 771
+    },
+    {
+      "tag": "DIV",
+      "cls": "NTB_item_5-163-0",
+      "text": "投诉预警 因客服未及时帮消费者解决问题，有2笔售后单存在投诉风险，如消费者发起投诉，平台将介入处理。请安抚消费者情绪并尽快处理售后去处理",
+      "w": 1547,
+      "h": 18,
+      "x": 253,
+      "y": 778
+    },
+    {
+      "tag": "DIV",
+      "cls": "NTB_itemContentWrapper_5-163-0",
+      "text": "投诉预警 因客服未及时帮消费者解决问题，有2笔售后单存在投诉风险，如消费者发起投诉，平台将介入处理。请安抚消费者情绪并尽快处理售后去处理",
+      "w": 1547,
+      "h": 18,
+      "x": 253,
+      "y": 778
+    },
+    {
+      "tag": "DIV",
+      "cls": "",
+      "text": "投诉预警 因客服未及时帮消费者解决问题，有2笔售后单存在投诉风险，如消费者发起投诉，平台将介入处理。请安抚消费者情绪并尽快处理售后去处理",
+      "w": 812,
+      "h": 18,
+      "x": 253,
+      "y": 778
+    },
+    {
+      "tag": "SPAN",
+      "cls": "",
+      "text": "投诉预警",
+      "w": 50,
+      "h": 15,
+      "x": 253,
+      "y": 779
+    }
+  ],
+  "waitSellerHits": [
+    {
+      "tag": "DIV",
+      "cls": "",
+      "text": "商家后台 常用功能 商品工具-商品答疑 最近搜索清空 商品答疑 同行都在问 为什么大促活动没有打标商家怎么主动联系买家什么是活动商品推广为什么被限制如何设置日常",
+      "w": 1905,
+      "h": 1916,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "tag": "DIV",
+      "cls": "_msfe_container fluid",
+      "text": "商家后台 常用功能 商品工具-商品答疑 最近搜索清空 商品答疑 同行都在问 为什么大促活动没有打标商家怎么主动联系买家什么是活动商品推广为什么被限制如何设置日常",
+      "w": 1905,
+      "h": 1916,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "tag": "HEADER",
+      "cls": "_msfe_header",
+      "text": "商家后台 常用功能 商品工具-商品答疑 最近搜索清空 商品答疑 同行都在问 为什么大促活动没有打标商家怎么主动联系买家什么是活动商品推广为什么被限制如何设置日常",
+      "w": 1905,
+      "h": 56,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "tag": "DIV",
+      "cls": "",
+      "text": "商家后台 常用功能 商品工具-商品答疑 最近搜索清空 商品答疑 同行都在问 为什么大促活动没有打标商家怎么主动联系买家什么是活动商品推广为什么被限制如何设置日常",
+      "w": 1905,
+      "h": 56,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "tag": "DIV",
+      "cls": "",
+      "text": "商家后台 常用功能 商品工具-商品答疑 最近搜索清空 商品答疑 同行都在问 为什么大促活动没有打标商家怎么主动联系买家什么是活动商品推广为什么被限制如何设置日常",
+      "w": 1905,
+      "h": 56,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "tag": "DIV",
+      "cls": "mms-header-container-new mms-header-container-new-light",
+      "text": "商家后台 常用功能 商品工具-商品答疑 最近搜索清空 商品答疑 同行都在问 为什么大促活动没有打标商家怎么主动联系买家什么是活动商品推广为什么被限制如何设置日常",
+      "w": 1905,
+      "h": 57,
+      "x": 0,
+      "y": 0
+    },
+    {
+      "tag": "DIV",
+      "cls": "mms-header__list",
+      "text": "售后风险防控 1 可申诉订单 11 待商家处理售后 16",
+      "w": 944,
+      "h": 56,
+      "x": 488,
+      "y": 0
+    },
+    {
+      "tag": "DIV",
+      "cls": "mms-header__open-item__wrapper",
+      "text": "待商家处理售后 16",
+      "w": 122,
+      "h": 56,
+      "x": 690,
+      "y": 0
+    },
+    {
+      "tag": "A",
+      "cls": "",
+      "text": "待商家处理售后 16",
+      "w": 122,
+      "h": 56,
+      "x": 690,
+      "y": 0
+    },
+    {
+      "tag": "DIV",
+      "cls": "mms-header__open-item",
+      "text": "待商家处理售后 16",
+      "w": 122,
+      "h": 56,
+      "x": 690,
+      "y": 0
+    },
+    {
+      "tag": "DIV",
+      "cls": "",
+      "text": "待商家处理售后 16",
+      "w": 98,
+      "h": 19,
+      "x": 702,
+      "y": 19
+    },
+    {
+      "tag": "DIV",
+      "cls": "mms-header__open-item__wrapper",
+      "text": "待商家处理售后16",
+      "w": 0,
+      "h": 0,
+      "x": 0,
+      "y": 0
+    }
+  ],
+  "filterish": [
+    {
+      "tag": "DIV",
+      "cls": "Grid_row_5-163-0 Grid_rowHorizontal_5-163-0 Grid_rowJustifyStart_5-163-0   MmsUiQuickFilter___wrapper___1yM5f2-133-0",
+      "text": "快速筛选订单 投诉预警2 待取件即将逾期0 待处理即将逾期0 待商家取件0 待商家处理16 待举证即将逾期0 平台介入待商家处理0 待商家举证0 买家催处理0 ",
+      "w": 1565,
+      "h": 132,
+      "x": 244,
+      "y": 819
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "投诉预警2",
+      "w": 158,
+      "h": 42,
+      "x": 364,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardChecked_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "投诉预警2",
+      "w": 158,
+      "h": 42,
+      "x": 364,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0 MmsUiQuickFilter___checked___3cUiW2-133-0",
+      "text": "投诉预警2",
+      "w": 156,
+      "h": 40,
+      "x": 365,
+      "y": 836
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "待取件即将逾期0",
+      "w": 158,
+      "h": 42,
+      "x": 534,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "待取件即将逾期0",
+      "w": 158,
+      "h": 42,
+      "x": 534,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "待取件即将逾期0",
+      "w": 156,
+      "h": 40,
+      "x": 535,
+      "y": 836
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "待处理即将逾期0",
+      "w": 158,
+      "h": 42,
+      "x": 704,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "待处理即将逾期0",
+      "w": 158,
+      "h": 42,
+      "x": 704,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "待处理即将逾期0",
+      "w": 156,
+      "h": 40,
+      "x": 705,
+      "y": 836
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "待商家取件0",
+      "w": 158,
+      "h": 42,
+      "x": 874,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "待商家取件0",
+      "w": 158,
+      "h": 42,
+      "x": 874,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "待商家取件0",
+      "w": 156,
+      "h": 40,
+      "x": 875,
+      "y": 836
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "待商家处理16",
+      "w": 158,
+      "h": 42,
+      "x": 1044,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "待商家处理16",
+      "w": 158,
+      "h": 42,
+      "x": 1044,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "待商家处理16",
+      "w": 156,
+      "h": 40,
+      "x": 1045,
+      "y": 836
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "待举证即将逾期0",
+      "w": 158,
+      "h": 42,
+      "x": 1214,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "CAD_beastCard_5-163-0 MmsUiQuickFilter___borderStyle___vM_iU2-133-0 CAD_beastCardHover_5-163-0 CAD_beastCardInherit_5-163-0",
+      "text": "待举证即将逾期0",
+      "w": 158,
+      "h": 42,
+      "x": 1214,
+      "y": 835
+    },
+    {
+      "tag": "DIV",
+      "cls": "MmsUiQuickFilter___content___2dnQe2-133-0",
+      "text": "待举证即将逾期0",
+      "w": 156,
+      "h": 40,
+      "x": 1215,
+      "y": 836
+    },
+    {
+      "tag": "DIV",
+      "cls": "Grid_col_5-163-0 Grid_colNotFixed_5-163-0 MmsUiQuickFilter___item___1_qzD2-133-0",
+      "text": "平台介入待商家处理0",
+      "w": 158,
+      "h": 42,
+      "x": 1384,
+      "y": 835
+    }
+  ],
+  "totalRows": 2,
+  "has共有": "共有 2 条"
+}

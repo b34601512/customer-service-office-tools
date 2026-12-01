@@ -1,0 +1,139 @@
+{
+  "阶段结论": "PASS",
+  "测试根": "C:\\Users\\b3460\\AppData\\Local\\Temp\\企微收-真窗验收-ZqpeAv",
+  "临时箱": "C:\\Users\\b3460\\AppData\\Local\\Temp\\企微收-真窗验收-ZqpeAv\\木婉清\\工具\\企微\\收件箱\\inbox.jsonl",
+  "会话文件": "C:\\Users\\b3460\\AppData\\Local\\Temp\\企微收-真窗验收-ZqpeAv\\sessions\\2026-11-30T10-21-28-799Z_01a22bf9-4f5e-7503-a948-e52a95bc7be0.jsonl",
+  "事件路径": "C:\\Users\\b3460\\AppData\\Local\\Temp\\企微收-真窗验收-ZqpeAv\\pi-events.jsonl",
+  "扩展路径": "C:\\Users\\b3460\\.pi\\agent\\extensions\\企微收.ts",
+  "pid": 43924,
+  "sessionId": "01a22bf9-4f5e-7503-a948-e52a95bc7be0",
+  "初始行数": 3458,
+  "最终唤醒游标": {
+    "已处理行号": 3461,
+    "最近msgid": [
+      "a6c8b6c61d84a140c1b7a8886dfff30b",
+      "ec8ef53560200b7b5fcaab178b871f3c",
+      "719acac772871d8071e661d1c2b5ac78",
+      "e397af14d6b92a16753d7e725452cc7b",
+      "ec5d6af49fb0046a340c54aa034ea94c",
+      "8e9a0d2d4f2efff1e03a79be2c9546c4",
+      "1eedf51418901c1b673c24e19ca46448",
+      "228c69addea092815290574883d98360",
+      "887d4584e8bb0a443bd434cae00e3096",
+      "b981e124983b9751d191b8add89330bf",
+      "61a6f5324b3b36b1ca669288b0e33fa7",
+      "b2e524aa7521a50e88f4e5f842edca69",
+      "a2c1ee7db7da7e7036041dc819a7f83a",
+      "304aa76db032a5e0f688d78ab0e86fbd",
+      "617f5d2f4f67509bd1375a87723a159f",
+      "0ffd66d9786760c8668908f0f59f0b6e",
+      "287a6fd53743cb08f2c5187a0513c824",
+      "d0353f9819ef27e12ee21eec0640ed00",
+      "15d17339012188cd3474f4048b28f9a9",
+      "8a13b9b63936cd05740021576faddc51",
+      "9425b73569a99b33736839d6ebde5796",
+      "22f9c86409741133b89a191d4351905d",
+      "9cc7b01ae3f7ea814f6abd1a60f8b4f3",
+      "1531668f6ef91fe96ee10870518543b7",
+      "f0635bd70f395fd70bf142dfde1b519a",
+      "5fb5177dcb05df06f0d241c0d779d0cf",
+      "4bea823e37d0c7dee4e68b5efb98307a",
+      "4a608912a876550a79f57b29ed0dbdec",
+      "1671becb3eb387aaac180b097981276d",
+      "a4c1901198e968febaca804dc5802c48",
+      "52e0b6a017c838c90a2d010d55ad4511",
+      "4aa6ea0528250aa77e997c602372a00b",
+      "bdc489ccf8e64067954981169b574778",
+      "9a76d3caab97ebd3e158525392cf4f81",
+      "0a61a81c6a25258dffa0168237d93897",
+      "245b94378d8dbe395bc9963c7d547779",
+      "29ef9d4281cf4a8426b302c96fefda26",
+      "ab324d6617b7bc6c5c85a963a81a8ec2",
+      "f9f7e2f4c640cb55741f24695b03a388",
+      "bbd7219bb1a52835726e7f64eb7d385b",
+      "aad2cf6d4a0f825058f364e236c65d88",
+      "98aa59fc377b9428ae6e1402a54a7189",
+      "72a8c850d2333c462155e931ccd5fc69",
+      "c8a55e50aa26f5b60da76cb459d9fd13",
+      "250ea5fd15c5e7366a97bb74b1f36e1f",
+      "06e4a5dad365ac9a575ab1a3b1176e91",
+      "1902e7afee28115c821ad6239697ae9b",
+      "aa4847cf553dacc3b78a886a74c25687",
+      "selftest-enter-d09d9c15-9b10-409c-ad45-b9954b743a41",
+      "selftest-wecom-1796034094955-43d76de7-c4f2-4f5d-94fa-558b8515e815"
+    ],
+    "尾ID": "selftest-wecom-1796034094955-43d76de7-c4f2-4f5d-94fa-558b8515e815",
+    "更新时间": "2026-11-30T10:21:48.977Z"
+  },
+  "期望回复码": "R-73D92DDF889A",
+  "固定验收词": "WECOM_SINGLETON_E2E_PASS",
+  "唤醒次数": 1,
+  "助手固定输出次数": 1,
+  "工具调用次数": 0,
+  "临时已读前": {
+    "exists": true,
+    "size": 66,
+    "mtime": "2026-11-30T09:19:28.929Z",
+    "sha256": "d53f20ad938b03ca8a5295869e9aa93b9952c6e220099b7b36ea6a6e55f350a3"
+  },
+  "临时已读后": {
+    "exists": true,
+    "size": 66,
+    "mtime": "2026-11-30T09:19:28.929Z",
+    "sha256": "d53f20ad938b03ca8a5295869e9aa93b9952c6e220099b7b36ea6a6e55f350a3"
+  },
+  "真实前": {
+    "工具/企微/收件箱/inbox.jsonl": {
+      "exists": true,
+      "size": 1969604,
+      "mtime": "2026-11-30T08:16:30.497Z",
+      "sha256": "41c307da8848cf86bdc05a4ffb515d83ce0bd3325effcec63ffed9eb71eff5b0"
+    },
+    "工具/企微/收件箱/已读位置.json": {
+      "exists": true,
+      "size": 66,
+      "mtime": "2026-11-30T09:19:28.929Z",
+      "sha256": "d53f20ad938b03ca8a5295869e9aa93b9952c6e220099b7b36ea6a6e55f350a3"
+    },
+    "工具/企微/.state/扩展唤醒游标.json": {
+      "exists": true,
+      "size": 1876,
+      "mtime": "2026-11-30T09:18:51.091Z",
+      "sha256": "609e8a5b79601dd9536195e28675408ccd8cbe60c19e3910016ae08cb45929e5"
+    },
+    "工具/企微/.state/企微收心跳.json": {
+      "exists": true,
+      "size": 191,
+      "mtime": "2026-11-30T10:21:05.170Z",
+      "sha256": "380f6c6f07b8c5a95454832b587fcdbf6f622db9a908f1d90d9e273fa53edf7c"
+    }
+  },
+  "真实后": {
+    "工具/企微/收件箱/inbox.jsonl": {
+      "exists": true,
+      "size": 1969604,
+      "mtime": "2026-11-30T08:16:30.497Z",
+      "sha256": "41c307da8848cf86bdc05a4ffb515d83ce0bd3325effcec63ffed9eb71eff5b0"
+    },
+    "工具/企微/收件箱/已读位置.json": {
+      "exists": true,
+      "size": 66,
+      "mtime": "2026-11-30T09:19:28.929Z",
+      "sha256": "d53f20ad938b03ca8a5295869e9aa93b9952c6e220099b7b36ea6a6e55f350a3"
+    },
+    "工具/企微/.state/扩展唤醒游标.json": {
+      "exists": true,
+      "size": 1876,
+      "mtime": "2026-11-30T09:18:51.091Z",
+      "sha256": "609e8a5b79601dd9536195e28675408ccd8cbe60c19e3910016ae08cb45929e5"
+    },
+    "工具/企微/.state/企微收心跳.json": {
+      "exists": true,
+      "size": 191,
+      "mtime": "2026-11-30T10:21:35.263Z",
+      "sha256": "af8951ee70e34e67cb2603e2c87c97761d8168412446347011347657340bcb07"
+    }
+  },
+  "真实心跳说明": "外部真实 owner PID 51164 正常刷新，本测试未写",
+  "锁账": "{\"token\":\"232725e8-39c3-4621-b5a1-24ad867a577e\",\"pid\":43924,\"cwd\":\"C:\\\\Users\\\\b3460\\\\AppData\\\\Local\\\\Temp\\\\企微收-真窗验收-ZqpeAv\\\\木婉清\",\"sessionId\":\"01a22bf9-4f5e-7503-a948-e52a95bc7be0\",\"sessionFile\":\"C:\\\\Users\\\\b3460\\\\AppData\\\\Local\\\\Temp\\\\企微收-真窗验收-ZqpeAv\\\\sessions\\\\2026-11-30T10-21-28-799Z_01a22bf9-4f5e-7503-a948-e52a95bc7be0.jsonl\",\"会话启动\":\"2026-11-30T10:21:28.899Z\",\"进程启动\":\"2026-11-30T10:21:24.425Z\",\"类型\":\"claim\",\"at\":\"2026-11-30T10:21:28.900Z\"}\n{\"类型\":\"release\",\"token\":\"232725e8-39c3-4621-b5a1-24ad867a577e\",\"at\":\"2026-11-30T10:21:49.094Z\"}\n{\"token\":\"2d0725d9-0b76-4a87-91fe-8b6a06363490\",\"pid\":43924,\"cwd\":\"C:\\\\Users\\\\b3460\\\\AppData\\\\Local\\\\Temp\\\\企微收-真窗验收-ZqpeAv\\\\木婉清\",\"sessionId\":\"01a22bf9-4f5e-7503-a948-e52a95bc7be0\",\"sessionFile\":\"C:\\\\Users\\\\b3460\\\\AppData\\\\Local\\\\Temp\\\\企微收-真窗验收-ZqpeAv\\\\sessions\\\\2026-11-30T10-21-28-799Z_01a22bf9-4f5e-7503-a948-e52a95bc7be0.jsonl\",\"会话启动\":\"2026-11-30T10:21:49.235Z\",\"进程启动\":\"2026-11-30T10:21:24.425Z\",\"类型\":\"claim\",\"at\":\"2026-11-30T10:21:49.237Z\"}\n"
+}

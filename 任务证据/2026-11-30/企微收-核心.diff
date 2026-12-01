@@ -1,0 +1,185 @@
+--- "D:/\345\244\207\344\273\275\346\226\207\344\273\266\345\244\271/2026-11-30-\347\256\200\346\264\201\350\256\276\350\256\241\346\224\266\345\217\243/extensions/\344\274\201\345\276\256\346\224\266\346\240\270\345\277\203/\344\274\201\345\276\256\346\224\266\346\240\270\345\277\203.ts"	2026-11-30 16:35:43.372317600 +0800
++++ "C:/Users/b3460/.pi/agent/extensions/\344\274\201\345\276\256\346\224\266\346\240\270\345\277\203/\344\274\201\345\276\256\346\224\266\346\240\270\345\277\203.ts"	2026-11-30 18:01:23.708081900 +0800
+@@ -15,11 +15,15 @@
+ import path from "node:path";
+ import crypto from "node:crypto";
+ 
+-/** 本扩展只在这棵树（含子目录）里生效；其它窗（05/03…）绝不能抢别人的收件箱。 */
+-export const 木婉清根 = "D:/桌面/木婉清";
++/** 本扩展只在这棵树（含子目录）里生效；其它窗（05/03…）绝不能抢别人的收件箱。
++ *  PI_WECOM_TEST_ROOT 只供隔离验收使用；不设置时仍指向真实木婉清根。 */
++export const 木婉清根 = process.env.PI_WECOM_TEST_ROOT?.trim()
++	? path.resolve(process.env.PI_WECOM_TEST_ROOT.trim())
++	: "D:/桌面/木婉清";
+ export const 箱相对路径 = "工具/企微/收件箱/inbox.jsonl";
+ export const 游标相对路径 = "工具/企微/.state/扩展唤醒游标.json";
+ export const 开关相对路径 = "工具/企微/.state/企微收.off";
++export const 锁相对路径 = "工具/企微/.state/企微收锁.jsonl";
+ 
+ /** 去重窗口：记住最近这么多条消息的身份证（盖住整箱重写/重启重读）。 */
+ export const 去重窗口 = 50;
+@@ -28,6 +32,150 @@
+ export type 箱行 = { 行号: number; 原文: string; 记录: 记录 | null; 身份证: string };
+ export type 游标 = { 已处理行号: number; 最近msgid: string[]; 尾ID: string; 更新时间?: string };
+ 
++/** 多窗单实例锁：独立于心跳、唤醒游标、已读位置的一本追加式账。 */
++export type 锁身份 = {
++	token: string;
++	pid: number;
++	cwd: string;
++	sessionId: string;
++	sessionFile: string;
++	会话启动: string;
++	进程启动: string;
++};
++type 锁claim = 锁身份 & { 类型: "claim"; at: string };
++type 锁release = { 类型: "release"; token: string; at: string };
++export type 锁结果 = {
++	状态: "acquired" | "busy" | "error";
++	拥有者?: 锁身份;
++	原因?: string;
++};
++
++function 默认进程存活(pid: number): boolean {
++	try {
++		process.kill(pid, 0); // 只探活，绝不发终止信号
++		return true;
++	} catch (e) {
++		if ((e as { code?: string })?.code === "ESRCH") return false;
++		throw e; // EPERM 等无法确认时 fail closed，不能误判成死进程
++	}
++}
++
++function 读锁账(文件: string): Array<锁claim | 锁release> {
++	let 文: string;
++	try {
++		文 = fs.readFileSync(文件, "utf8");
++	} catch (e) {
++		if ((e as { code?: string })?.code === "ENOENT") return [];
++		throw e;
++	}
++	const 账: Array<锁claim | 锁release> = [];
++	for (const 行 of 文.split(/\r?\n/)) {
++		if (!行.trim()) continue;
++		let j: 锁claim | 锁release;
++		try {
++			j = JSON.parse(行) as 锁claim | 锁release;
++		} catch {
++			throw new Error("锁账含坏 JSON，拒绝接管");
++		}
++		if (!j || typeof j.token !== "string" || !j.token || (j.类型 !== "claim" && j.类型 !== "release")) {
++			throw new Error("锁账字段不认，拒绝接管");
++		}
++		if (j.类型 === "claim") {
++			if (!Number.isInteger(j.pid) || j.pid <= 0 || typeof j.cwd !== "string" || typeof j.sessionId !== "string") {
++				throw new Error("锁 claim 缺 pid/cwd/session，拒绝接管");
++			}
++		}
++		账.push(j);
++	}
++	return 账;
++}
++
++function 当前锁主(账: Array<锁claim | 锁release>, 进程存活: (pid: number) => boolean): 锁身份 | null {
++	const 已释放 = new Set(账.filter((x): x is 锁release => x.类型 === "release").map((x) => x.token));
++	for (const x of 账) {
++		if (x.类型 !== "claim" || 已释放.has(x.token)) continue;
++		if (进程存活(x.pid)) {
++			return {
++				token: x.token,
++				pid: x.pid,
++				cwd: x.cwd,
++				sessionId: x.sessionId,
++				sessionFile: x.sessionFile,
++				会话启动: x.会话启动,
++				进程启动: x.进程启动,
++			};
++		}
++	}
++	return null;
++}
++
++function 追加锁账(文件: string, 记: 锁claim | 锁release): void {
++	fs.mkdirSync(path.dirname(文件), { recursive: true });
++	fs.appendFileSync(文件, JSON.stringify(记) + "\n", { encoding: "utf8", flag: "a" });
++}
++
++/**
++ * 取锁：第一条「未释放且进程仍活着」的 claim 是 owner。
++ * 同时抢锁时，后 append 的实例读回同一本账，只会有一个 winner；死进程 claim 自动跳过。
++ * 锁文件只追加，不覆盖旧记录，避免 stale-takeover 的删旧/写新竞态。
++ */
++export function 取锁(
++	文件: string,
++	身份: 锁身份,
++	进程存活: (pid: number) => boolean = 默认进程存活,
++): 锁结果 {
++	try {
++		const 旧账 = 读锁账(文件);
++		const 旧主 = 当前锁主(旧账, 进程存活);
++		if (旧主) {
++			return 旧主.token === 身份.token
++				? { 状态: "acquired", 拥有者: 旧主 }
++				: { 状态: "busy", 拥有者: 旧主, 原因: `PID ${旧主.pid} / session ${旧主.sessionId} 仍持锁` };
++		}
++		追加锁账(文件, { ...身份, 类型: "claim", at: new Date().toISOString() });
++		const 主 = 当前锁主(读锁账(文件), 进程存活);
++		if (主?.token === 身份.token) return { 状态: "acquired", 拥有者: 主 };
++		if (主) return { 状态: "busy", 拥有者: 主, 原因: `PID ${主.pid} / session ${主.sessionId} 先取得锁` };
++		return { 状态: "error", 原因: "锁写入后读回不到自己的 claim" };
++	} catch (e) {
++		return { 状态: "error", 原因: String((e as { message?: string })?.message ?? e) };
++	}
++}
++
++/** 每轮发送前都复核；锁账坏/自己被释放/别人成 owner 时立即停收。 */
++export function 查锁(
++	文件: string,
++	token: string,
++	进程存活: (pid: number) => boolean = 默认进程存活,
++): 锁结果 {
++	try {
++		const 主 = 当前锁主(读锁账(文件), 进程存活);
++		if (主?.token === token) return { 状态: "acquired", 拥有者: 主 };
++		if (主) return { 状态: "busy", 拥有者: 主, 原因: `PID ${主.pid} / session ${主.sessionId} 仍持锁` };
++		return { 状态: "error", 原因: "本实例的锁记录已不在" };
++	} catch (e) {
++		return { 状态: "error", 原因: String((e as { message?: string })?.message ?? e) };
++	}
++}
++
++/** shutdown 只追加自己的 release；绝不删锁文件，也绝不会碰别人的 claim。 */
++export function 释放锁(
++	文件: string,
++	token: string,
++	进程存活: (pid: number) => boolean = 默认进程存活,
++): { ok: boolean; 原因?: string } {
++	try {
++		const 账 = 读锁账(文件);
++		if (!账.some((x) => x.类型 === "claim" && x.token === token)) return { ok: true };
++		追加锁账(文件, { 类型: "release", token, at: new Date().toISOString() });
++		const 主 = 当前锁主(读锁账(文件), 进程存活);
++		if (主?.token === token) return { ok: false, 原因: "release 写后仍是本实例持锁" };
++		return { ok: true };
++	} catch (e) {
++		return { ok: false, 原因: String((e as { message?: string })?.message ?? e) };
++	}
++}
++
+ /** 路径归一：Windows 上 `/` 与 `\`、大小写都不该影响「是不是同一个窗」。 */
+ export function 归一化路径(s: string): string {
+ 	return String(s || "")
+@@ -37,10 +185,10 @@
+ }
+ 
+ /** cwd 是不是木婉清窗（含子目录）。只认这一家，不做白名单——别人的企微不归本扩展收。 */
+-export function 是木婉清窗(cwd: string): boolean {
++export function 是木婉清窗(cwd: string, 根: string = 木婉清根): boolean {
+ 	const 当 = 归一化路径(cwd);
+-	const 根 = 归一化路径(木婉清根);
+-	return 当 === 根 || 当.startsWith(根 + "/");
++	const 根路径 = 归一化路径(根);
++	return 当 === 根路径 || 当.startsWith(根路径 + "/");
+ }
+ 
+ function 解析记录(原文: string): 记录 | null {
