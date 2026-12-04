@@ -43,7 +43,11 @@ function 主() {
   const 文件 = path.resolve(o.正文文件);
   const 正文 = fs.readFileSync(文件, "utf8");
   if (!正文.trim()) throw new Error(`正文文件是空的：${文件}`);
-  if (/161323/.test(正文)) throw new Error("正文里出现确认口令，拒绝发送（口令不许进 issue）");
+  // 口令永远不写进本文件（#954）：拿本机密码文件里的真口令做比对，本机没有就跳过这道检查。
+  // 为什么不用正则写死一串数字：写死＝口令散落一份到会入库的代码里，正是 #954 要清的东西。
+  const { 读密码 } = require("./危险操作确认.cjs");
+  const 真口令 = String(读密码() || "").trim();
+  if (真口令 && 正文.includes(真口令)) throw new Error("正文里出现确认口令，拒绝发送（口令不许进 issue）");
 
   const 动作 = o.改 ? `改评论 ${o.改}` : "发新评论";
   if (o.干) {
