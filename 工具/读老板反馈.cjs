@@ -235,7 +235,7 @@ function 读GitHub(天) {
     let 列表;
     try {
       列表 = JSON.parse(
-        execFileSync("gh", ["issue", "list", "--repo", 仓, "--state", "open", "--limit", "40", "--json", "number,title,updatedAt"], {
+        execFileSync("gh", ["issue", "list", "--repo", 仓, "--state", "open", "--limit", "40", "--json", "number,title,updatedAt,state"], {
           encoding: "utf8",
           timeout: 60000,
           stdio: ["ignore", "pipe", "ignore"],
@@ -246,6 +246,21 @@ function 读GitHub(天) {
     }
     for (const it of 列表) {
       if (new Date(it.updatedAt).getTime() < 起) continue;
+      // 老板「更新了 issue」：可能只是改正文/重开，没有新评论 → 单列一条，别漏。
+      const 更新 = new Date(it.updatedAt);
+      const 今天 = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });
+      const 更新日 = 更新.toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });
+      出.push({
+        类型: "GitHub有更新（可能改了正文/重开）",
+        来源: 名,
+        项: `#${it.number} ${it.title}`,
+        写于: 更新.toLocaleTimeString("zh-CN", { timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit" }),
+        文本: `最后更新 ${更新日}${
+          更新日 === 今天 ? "（今天）" : ""
+        }；正文改没改要自己点开看，这条只说明它被碰过`,
+        状态: it.state,
+      });
+
       let 评;
       try {
         评 = JSON.parse(
