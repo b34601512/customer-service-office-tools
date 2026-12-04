@@ -307,7 +307,12 @@ function 主() {
     return;
   }
 
-  console.log(`老板反馈：最近 ${天} 天共 ${结果.length} 条\n`);
+  const 总条 = 结果.length + 评论.length;
+  console.log(
+    结果.length === 0
+      ? `老板反馈：最近 ${天} 天没有备注/标记，GitHub 那边有 ${评论.length} 条动静（见下）\n`
+      : `老板反馈：最近 ${天} 天共 ${总条} 条（备注/标记 ${结果.length}、GitHub ${评论.length}）\n`,
+  );
   let 上日期 = "";
   for (const x of 结果) {
     if (x.日期 !== 上日期) {
@@ -333,7 +338,10 @@ function 主() {
   }
 
   if (评论.length) {
-    console.log(`\n── GitHub 最近 ${天} 天 open issue 的最后一条评论（${评论.length} 条）──`);
+    const 评数 = 评论.filter((c) => !String(c.类型).includes("有更新")).length;
+    console.log(
+      `\n── GitHub 最近 ${天} 天动静（评论 ${评数} 条 / issue 被更新 ${评论.length - 评数} 条）──`,
+    );
     for (const c of 评论) {
       console.log(`  [${c.来源}] ${c.项}　${c.写于}`);
       console.log(`       ${c.文本}`);
