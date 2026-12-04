@@ -102,6 +102,14 @@ function 存单据备注(app, 项编号, 单号, 正文, 错) {
   app.requestRender();
 }
 
+/** 分段数据把所有段的行拉平；没有分段就是原来的 数.行们 */
+function 全行们(数) {
+  if (数 && Array.isArray(数.段们) && 数.段们.length) {
+    return 数.段们.flatMap((段) => (Array.isArray(段.行们) ? 段.行们 : []));
+  }
+  return 数 && Array.isArray(数.行们) ? 数.行们 : [];
+}
+
 function 造明细页(配置) {
   const { 标题, 取数据, 群通知 } = 配置;
   // 哪一列是单号（配了这项才开单据备注；不能按列位置硬编码，各项目列不一样）
@@ -120,7 +128,8 @@ function 造明细页(配置) {
       const 列宽们 = 算列宽(定义, app.columns);
       const 行 = [];
       行.push("");
-      行.push("  " + 着色(标题, "brightWhite") + 着色(`　${数.行们.length} 行`, "white"));
+      const 计数 = 数.只有离线 ? "无在线结果" : 数.计数文 || `${(数.行们 || []).length} 行`;
+      行.push("  " + 着色(标题, "brightWhite") + 着色(`　${计数}`, "white"));
       if (数.文件) {
         行.push("  " + 着色(`源：${数.文件}${数.时间 ? "　" + 数.时间.toLocaleString("sv-SE") : ""}`, "white"));
       } else {
@@ -149,14 +158,32 @@ function 造明细页(配置) {
           行.push("  " + 着色("群通知　" + 通知文案, 色));
         }
       }
+      // 表格边框/表头先画；分段标题插在行之间（3/4 号：待处理 + 全量镜像）。
       行.push("  " + 横线(列宽们, 线.上左, 线.上中, 线.上右));
       行.push("  " + 表格行(列宽们, 数.列头.map((h) => ({ 文: h.文, 对齐: h.对齐 || "left" }))));
       行.push("  " + 横线(列宽们, 线.左中, 线.中, 线.右中));
 
+      const 段们 = Array.isArray(数.段们) && 数.段们.length ? 数.段们 : null;
+      const 平行们 = 全行们(数);
+      const 展示 = [];
+      if (段们) {
+        let 全局号 = 0;
+        for (const 段 of 段们) {
+          展示.push({ 类型: "段", 标题: 段.标题 });
+          for (const [i, 行值] of (段.行们 || []).entries()) {
+            展示.push({ 类型: "行", 全局号, 单元们: 行值, 色: (段.行色们 || [])[i] || "" });
+            全局号 += 1;
+          }
+        }
+      } else {
+        for (let i = 0; i < 平行们.length; i += 1) 展示.push({ 类型: "行", 全局号: i, 单元们: 平行们[i], 色: "" });
+      }
+      const 总 = 平行们.length;
+      const 选中 = Math.min(app.选中 || 0, Math.max(0, 总 - 1));
+
       // ── 单据备注：选中行是哪张单、有没有备注；面板展开时占底部若干行 ──
-      const 选中 = Math.min(app.选中 || 0, Math.max(0, 数.行们.length - 1));
       const 单号列 = 单号列名 ? 数.列头.findIndex((h) => h.文 === 单号列名) : -1;
-      const 单号格 = 单号列 >= 0 ? 数.行们[选中] : null;
+      const 单号格 = 单号列 >= 0 ? 平行们[选中] : null;
       const 单号 = 单号列 >= 0 && 单号格 ? String((单号格.文 !== undefined ? 单号格.文 : 单号格[单号列]) ?? "").trim() : "";
       const 项编号 = 数.编号 !== undefined ? 数.编号 : 配置.单据编号;
       const 当前条 = 单号 && 项编号 !== undefined ? 单据备注.取(项编号, 单号) : null;
@@ -169,29 +196,41 @@ function 造明细页(配置) {
         const 起 = Math.max(0, Math.min(看.滚 || 0, 最上));
         面板们 = 全部.slice(起, 起 + 高);
       }
-      const 单据行 = 单号列 >= 0 && 数.行们.length ? 1 : 0;
+      const 单据行 = 单号列 >= 0 && 平行们.length ? 1 : 0;
       const 提示行 = app.明细提示 ? 1 : 0;
+      const 提示们 = Array.isArray(数.提示们) ? 数.提示们 : [];
 
       // 表头 + 尾部都占高度，可视行数按实际行算，不然底部“为什么空”会被裁掉。
       const 头行数 = 行.length;
-      const 尾行数 = 2 + (数.说明 ? 1 : 0) + 面板们.length + 单据行 + 提示行;
+      const 尾行数 = 2 + (数.说明 ? 1 : 0) + 提示们.length + 面板们.length + 单据行 + 提示行;
       let 可视 = Math.max(3, app.contentHeight - 头行数 - 尾行数);
       // 页码行本身也占一行：只行了才留，不够就再让一行（不然最后一行提示被截掉）
-      if (数.行们.length > 可视) 可视 = Math.max(3, 可视 - 1);
+      if (展示.length > 可视) 可视 = Math.max(3, 可视 - 1);
       let 起 = 0;
-      if (数.行们.length > 可视) {
-        起 = Math.max(0, Math.min(选中 - Math.floor(可视 / 2), 数.行们.length - 可视));
+      if (展示.length > 可视) {
+        const 锚 = 展示.findIndex((x) => x.类型 === "行" && x.全局号 === 选中);
+        起 = Math.max(0, Math.min((锚 >= 0 ? 锚 : 0) - Math.floor(可视 / 2), 展示.length - 可视));
       }
-      for (let i = 起; i < Math.min(数.行们.length, 起 + 可视); i += 1) {
-        const 行文 = "  " + 表格行(列宽们, 数.行们[i]);
+      for (const 项 of 展示.slice(起, 起 + 可视)) {
+        if (项.类型 === "段") {
+          行.push("  " + 着色(`── ${项.标题} ──`, 状态色.待办));
+          continue;
+        }
+        const 行文 = "  " + 表格行(列宽们, 项.单元们);
         // 选中行：先纯文铺满到窗口宽，再整行反色——带颜色的单元直接反色会被段内 ANSI 重置打碎
-        if (i === 选中) 行.push(着色(行文 + " ".repeat(Math.max(0, app.columns - 1 - 显示宽度(行文))), "reverse"));
-        else 行.push(行文);
+        if (项.全局号 === 选中) 行.push(着色(行文 + " ".repeat(Math.max(0, app.columns - 1 - 显示宽度(行文))), "reverse"));
+        else 行.push(项.色 ? 着色(行文, 项.色) : 行文);
       }
       行.push("  " + 横线(列宽们, 线.下左, 线.下中, 线.下右));
-      if (数.说明) 行.push("  " + 着色(数.说明, "brightYellow"));
+      if (数.说明) 行.push("  " + 着色(数.说明, 状态色.待办));
+      for (const 提 of 提示们) 行.push("  " + 着色(提, 状态色.待办));
       for (const 面板行 of 面板们) 行.push(面板行);
-      if (数.行们.length > 可视) 行.push("  " + 着色(`第 ${起 + 1}~${Math.min(数.行们.length, 起 + 可视)} 行 / 共 ${数.行们.length} 行`, "white"));
+      if (展示.length > 可视) {
+        const 显行们 = 展示.slice(起, 起 + 可视).filter((x) => x.类型 === "行");
+        const 首 = 显行们.length ? 显行们[0].全局号 : 0;
+        const 末 = 显行们.length ? 显行们[显行们.length - 1].全局号 : 0;
+        行.push("  " + 着色(`第 ${首 + 1}~${末 + 1} 行 / 共 ${总} 行`, "white"));
+      }
       if (单据行) {
         if (!单号) {
           行.push("  " + 着色("这一行没有单号，写不了单据备注", "brightYellow"));
@@ -208,7 +247,8 @@ function 造明细页(配置) {
     },
     handleKey(键, app) {
       const 数 = 取数据();
-      const 总 = 数 && 数.行们 ? 数.行们.length : 0;
+      const 平行们 = 全行们(数);
+      const 总 = 平行们.length;
       const 步 = Math.max(3, app.contentHeight - 7);
 
       // 单据备注面板打开时，按键归面板：↑↓ 翻看往来，Esc/v 收起；不穿透到行选择
@@ -241,7 +281,7 @@ function 造明细页(配置) {
       if ((键 === "n" || 键 === "v") && 单号列名) {
         const 列 = 数 && 数.列头 ? 数.列头.findIndex((h) => h.文 === 单号列名) : -1;
         const 选中 = Math.min(app.选中 || 0, Math.max(0, 总 - 1));
-        const 格 = 列 >= 0 ? 数.行们[选中] : null;
+        const 格 = 列 >= 0 ? 平行们[选中] : null;
         const 单号 = 列 >= 0 && 格 ? String((格.文 !== undefined ? 格.文 : 格[列]) ?? "").trim() : "";
         const 项编号 = 数 && 数.编号 !== undefined ? 数.编号 : 配置.单据编号;
         if (!单号 || 项编号 === undefined) {
