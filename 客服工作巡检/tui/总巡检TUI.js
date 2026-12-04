@@ -17,11 +17,12 @@ const { 着色, 着色底 } = require(path.join(共享, "ansi.js"));
 const { 适配宽度, 显示宽度, 右侧补齐, 截断 } = require(path.join(共享, "width.js"));
 const { 读总览, 今天 } = require("./读巡检单");
 const { 取界面 } = require("./界面清单");
-const { 取进度, 清缓存 } = require("./进度");
+const { 取进度, 清缓存, 清一项缓存, 记一项缓存 } = require("./进度");
 const 要我做 = require("./要我做");
 const 手工完成 = require("./手工完成");
 const 备注 = require("./备注");
 const { 取详情, 有编号: 有详情 } = require("./项详情");
+const 重跑 = require("./重跑");
 const { 状态色: 色板, 状态符: 符 } = require("./颜色");
 
 const 起TUI = "D:/桌面/木婉清/工具/起TUI.cjs";
@@ -441,7 +442,7 @@ function 造清单页() {
       启定时刷新(app);
     },
     footer() {
-      return "↑↓ 选任务　回车/序列号 进界面或明细　m 标记要我做　d 标记我处理完了　n 写备注　v 看备注　i 看明细　Esc 返回　r 重读　每 20 秒刷新　Ctrl+C 退出";
+      return "↑↓ 选任务　回车/序列号 进界面或明细　R 重跑这一项　m 标记要我做　d 标记我处理完了　n 写备注　v 看备注　i 看明细　Esc 返回　r 重读　每 20 秒刷新　Ctrl+C 退出";
     },
     render(app) {
       if (app.详情) return 渲染详情(app, app.详情);
@@ -773,6 +774,41 @@ function 造清单页() {
         app.选中 = Math.min(app.选中 || 0, Math.max(0, app.总览.明细.length - 1));
         app.提示 = "";
         app.requestRender();
+        return true;
+      }
+      // issue #900 老板：「要能一键重跑某项，但又不要全部所有任务都重跑」
+      //   R（大写，和 r 重读区分）只重查/重读**当前选中这一项**，异步子进程跑，界面不卡。
+      //   重跑期间连按 R 不叠加：同一时间只跑一项，避免多个 PowerShell 抢着查进程。
+      if (键 === "R") {
+        const 项 = 总览.明细[app.选中 || 0];
+        if (!项) return true;
+        if (app.重跑中) {
+          app.提示 = `正在重跑 ${app.重跑中.名}…等它回来再按 R`;
+          app.requestRender();
+          return true;
+        }
+        app.重跑中 = { 编号: 项.编号, 名: 项.名 };
+        app.提示 = `正在重跑：${项.名}…`;
+        app.requestRender();
+        重跑.重跑一项(项.编号, (结果) => {
+          app.重跑中 = null;
+          // 只换这一项的缓存与数据；别的项一个字不碰
+          if (结果.好) 记一项缓存(项.编号, 结果.进度);
+          else 清一项缓存(项.编号);
+          app.总览 = 读总览();
+          if (app.详情 && String(app.详情.编号) === String(项.编号)) app.详情 = 取详情(项.编号);
+          const 时 = 结果.时 || 重跑.时现在();
+          if (结果.好) {
+            const 数 = 结果.待处理数;
+            app.提示 =
+              数 === null || 数 === undefined
+                ? `已重跑 ${项.名}：—（${结果.进度文 || "该项没有待处理数"}，${时}）`
+                : `已重跑 ${项.名}：${数} 条（${时}）`;
+          } else {
+            app.提示 = `重跑失败：${项.名}：${重跑.一行(结果.错 || "原因未知", 100)}`;
+          }
+          app.requestRender();
+        });
         return true;
       }
       return false;

@@ -194,6 +194,27 @@ function 清缓存() {
   一号缓存 = null;
 }
 
+// #900 一键重跑只动一项：清/记单项缓存，别顺手把别的项也清掉（清了它们就退回「查询中」）。
+function 清一项缓存(编号) {
+  const 号 = Number(编号);
+  if (号 === 15) {
+    一号缓存 = null;
+    return;
+  }
+  缓存表.delete(号);
+}
+
+/** 把重跑子进程查到的新值写回缓存，父进程不用再跑一遍 PowerShell */
+function 记一项缓存(编号, 值) {
+  const 号 = Number(编号);
+  if (号 === 15) {
+    一号缓存 = 值 || null;
+    return;
+  }
+  if (值) 缓存表.set(号, 值);
+  else 缓存表.delete(号);
+}
+
 // 目录下最新一个匹配文件（按 mtime），目录/正则不合法就当没有
 function 最新文件(目录, 正则) {
   let 名们 = [];
@@ -220,4 +241,4 @@ function 最新文件(目录, 正则) {
   return 最优;
 }
 
-module.exports = { 取进度, 刷新_1号, 清缓存, 进度_发票 };
+module.exports = { 取进度, 刷新_1号, 清缓存, 清一项缓存, 记一项缓存, 进度_发票 };
