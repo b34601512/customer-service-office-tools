@@ -59,16 +59,19 @@ function 记命令日志(命令, 得) {
  * 跑一个只读命令。返回 { 好, 码, 出, 错, 说明, 用时秒 }，永不抛出。
  * 超时：taskkill /T 杀整棵进程树（脚本可能自己拉浏览器/子进程），再留 5 秒收尸。
  */
-function 跑命令(命令) {
+function 跑命令(命令, 超时毫秒 = 命令超时毫秒) {
   return new Promise((解决) => {
     const 开始 = Date.now();
     let 出 = "";
     let 错 = "";
     let 已收 = false;
+    let 已超时 = false;
+    let 兜底 = null;
     let 子 = null;
     const 收 = (码, 说明 = "") => {
       if (已收) return;
       已收 = true;
+      if (兜底) clearTimeout(兜底);
       解决({
         好: 码 === 0 && !说明,
         码,
@@ -89,7 +92,9 @@ function 跑命令(命令) {
       return;
     }
 
+    const 超时说明 = `超时（${Math.round(超时毫秒 / 1000)} 秒还没跑完，已杀进程树）`;
     const 定时 = setTimeout(() => {
+      已超时 = true;
       // 先杀树，再兜底 kill 父进程；5 秒还不 close 就照实报超时，不许一直挂着。
       try {
         spawn("taskkill.exe", ["/PID", String(子.pid), "/T", "/F"], { windowsHide: true, stdio: "ignore" });
@@ -97,9 +102,8 @@ function 跑命令(命令) {
       try {
         子.kill();
       } catch {}
-      setTimeout(() => 收(-1, `超时（${Math.round(命令超时毫秒 / 1000)} 秒还没跑完，已杀进程树）`), 5000);
-    }, 命令超时毫秒);
-
+      兜底 = setTimeout(() => 收(-1, 超时说明), 5000);
+    }, 超时毫秒);
     子.stdout.on("data", (块) => {
       出 += 块;
     });
@@ -112,7 +116,8 @@ function 跑命令(命令) {
     });
     子.on("close", (码) => {
       clearTimeout(定时);
-      收(码);
+      // 超时后子进程也可能恰好以 0 退出；那不算成功，必须照实报超时。
+      收(已超时 ? -1 : 码, 已超时 ? 超时说明 : "");
     });
   });
 }

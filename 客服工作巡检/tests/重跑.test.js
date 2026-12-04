@@ -4,6 +4,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { EventEmitter } = require("node:events");
@@ -75,6 +76,19 @@ test("#900 命令失败：不重读、不假装成功，只交真实报错首行
   assert.equal(得.状态, "失败");
   assert.match(得.错, /检查售后问题待跟进\.cjs：EROFS: 文件写不了/);
   assert.doesNotMatch(得.错, /\n/, "界面提示必须是一行");
+});
+
+test("#900 命令超时：杀进程树并报超时，迟到的 0 退出码也不许当成功", async () => {
+  const 慢脚本 = path.join(os.tmpdir(), `w24-慢命令-${process.pid}.cjs`);
+  fs.writeFileSync(慢脚本, "setTimeout(() => process.exit(0), 5000);\n", "utf8");
+  try {
+    // 只给 300 毫秒：脚本 5 秒后才自己退 0，必须在 300 毫秒就判超时
+    const 得 = await 重跑子进程.跑命令({ 脚本: 慢脚本, 参数: [], 编号: 99 }, 300);
+    assert.equal(得.好, false, "超时后不能算成功");
+    assert.match(得.说明, /超时/);
+  } finally {
+    fs.rmSync(慢脚本, { force: true });
+  }
 });
 
 test("#900 有判据但没登记命令（13）：必须失败并说清，不许假装跑过", () => {
