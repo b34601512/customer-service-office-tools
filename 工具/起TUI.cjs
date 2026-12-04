@@ -32,11 +32,18 @@ function 跑(cmd, args, opts) {
 }
 
 /** 用命令行里的特征串找进程（只读，不动别人） */
-function 找进程(特征) {
+function 找进程(特征, 进程名) {
+  // 为什么加「进程名」：2026-12-04 实测，5号 的认进程串是 `cli.py`，
+  // 而子代理（node.exe）任务正文里写了「python.exe cli.py」，被命令行 like 一口吞下，
+  // `--看` 就报「5号 在跑 pid=51436」——实际一个 python 都没有，收尾会把窗口漏起。
+  // 认窗口必须「进程名 + 命令行」两样都对；进程名可从配置写，不写就维持旧行为。
+  const 名条件 = 进程名
+    ? ` -and $_.Name -eq '${进程名}'`
+    : "";
   const ps = 跑("powershell.exe", [
     "-NoProfile",
     "-Command",
-    `[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${特征}*' -and $_.Name -notlike 'bash*' -and $_.Name -notlike 'powershell*' -and $_.Name -notlike 'cmd.exe' } | Select-Object ProcessId,Name`,
+    `[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${特征}*'${名条件} -and $_.Name -notlike 'bash*' -and $_.Name -notlike 'powershell*' -and $_.Name -notlike 'cmd.exe' } | Select-Object ProcessId,Name`,
   ]);
   const 行 = (ps.stdout || "").split("\n").map((x) => x.trim()).filter((x) => /^\d/.test(x));
   return 行.map((x) => {
@@ -74,7 +81,7 @@ function 找窗口(标题) {
 
 /** 在不在跑：命令行特征命中 或 窗口标题命中，两条都算（任一命中即视为在跑，防重复开） */
 function 查活(e) {
-  const 进程 = 找进程(e.认进程);
+  const 进程 = 找进程(e.认进程, e.进程名);
   const 窗口 = 找窗口(e.窗口标题);
   const 活 = 进程.length > 0 || 窗口.length > 0;
   const 说明 = 进程.length
