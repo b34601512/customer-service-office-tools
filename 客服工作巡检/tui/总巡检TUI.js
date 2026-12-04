@@ -373,14 +373,20 @@ const 群通知表 = {
   6: ["交接表", "售后群"],
 };
 const 明细页缓存 = new Map();
-function 渲染详情(app, 详情) {
+
+// issue #902(c)：详情页的「选中行」和清单的「选中项」是两回事。
+//   原来详情页按键改的是 app.详情滚动，渲染读的却是 app.选中（清单选中项）——两个变量，
+//   所以↑↓按了没反应（老板原话「上下按不了」）。现在进详情时把清单选中号存起来、
+//   app.选中 交给明细页当行号用，返回清单时再还回去。
+function 取明细页(app, 详情) {
   const 键 = String(详情.编号);
   if (!明细页缓存.has(键)) {
     明细页缓存.set(
       键,
       造明细页({
         标题: 详情.标题,
-        取数据: () => 详情,
+        // 动态取 app.详情：详情页按 r/总览按 R 重读后，页面拿到的是新数据，不是打开时那份快照
+        取数据: () => app.详情 || 详情,
         群通知: 群通知表[Number(详情.编号)]
           ? (数) => {
               const [词, 群] = 群通知表[Number(详情.编号)];
@@ -397,18 +403,38 @@ function 渲染详情(app, 详情) {
       }),
     );
   }
-  const 页 = 明细页缓存.get(键);
-  const 行们 = 页.render(app);
-  return 行们.concat(["", "  " + 着色("Esc / ← 返回清单", "brightCyan")]);
+  return 明细页缓存.get(键);
+}
+
+// 明细页自己已有「Esc/q 返回」提示，这里不再多拼一行（多出来了会被内容区高度截掉）
+function 渲染详情(app, 详情) {
+  return 取明细页(app, 详情).render(app);
+}
+
+function 进详情(app, 项) {
+  app.详情 = 取详情(项.编号);
+  app.清单选中 = app.选中 || 0; // 返回时还回这一行
+  app.选中 = 0; // 详情页的行号从 0 开始
+  app.详情滚动 = 0;
+  app.单据看 = null;
+  app.提示 = "";
+}
+
+function 出详情(app) {
+  app.详情 = null;
+  app.详情滚动 = 0;
+  app.单据看 = null;
+  app.明细提示 = "";
+  app.选中 = Number.isFinite(app.清单选中) ? app.清单选中 : 0;
+  app.清单选中 = undefined;
+  app.提示 = "";
 }
 
 function 打开项(app, 项) {
   // issue #877：ERP 在「界面清单.js」里登记了叫法，但 工具/起TUI.json 里根本没有这个窗，
   //   先走起窗 → 起TUI 报「没认出来「ERP」」红字挂底部。有项详情的先给详情，别去撞墙。
   if (有详情(项.编号)) {
-    app.详情 = 取详情(项.编号);
-    app.详情滚动 = 0;
-    app.提示 = "";
+    进详情(app, 项);
     return;
   }
   const 界面 = 取界面(项.编号);
@@ -421,9 +447,7 @@ function 打开项(app, 项) {
     return;
   }
   if (有详情(项.编号)) {
-    app.详情 = 取详情(项.编号);
-    app.详情滚动 = 0;
-    app.提示 = "";
+    进详情(app, 项);
     return;
   }
   app.提示 = `「${项.名}」没有独立界面、也没有订单级 runtime：结果看巡检单备注和回执。`;
@@ -669,18 +693,26 @@ function 造清单页() {
         app.requestRender();
         return true;
       }
-      // 详情页：↑↓ 滚动，Esc/←/q 回清单（其他键一律不动弹，别在详情页里误开窗）
+      // 详情页：按键交给明细页自己处理（↑↓ 选行 / PgUp/PgDn 翻页 / r 重读都在那边一处实现）
+      //   issue #902(c)：原来这里另写一套「改 详情滚动」，渲染却读 选中，两边对不上→上下键没反应。
+      //   能在详情页按到的键到此为止，不往下漏（免得误开窗、误改清单选中）。
       if (app.详情) {
         if (键 === "escape" || 键 === "left" || 键 === "backspace" || 键 === "q") {
-          app.详情 = null;
-          app.详情滚动 = 0;
+          出详情(app);
           app.requestRender();
           return true;
         }
-        if (键 === "up" || 键 === "down") {
-          const 总 = app.详情.行们.length;
-          const 可视 = Math.max(4, app.contentHeight - 6);
-          app.详情滚动 = Math.max(0, Math.min(Math.max(0, 总 - 可视), (app.详情滚动 || 0) + (键 === "down" ? 1 : -1)));
+        if (键 === "r") {
+          // 重读这一项今天的 runtime（只这一项），行号回到第一行
+          app.详情 = 取详情(app.详情.编号);
+          清一项缓存(app.详情.编号);
+          app.选中 = 0;
+          app.明细提示 = `已重读：${app.详情.标题}`;
+          app.requestRender();
+          return true;
+        }
+        const 页 = 取明细页(app, app.详情);
+        if (页.handleKey(键, app)) {
           app.requestRender();
           return true;
         }
@@ -796,7 +828,6 @@ function 造清单页() {
           if (结果.好) 记一项缓存(项.编号, 结果.进度);
           else 清一项缓存(项.编号);
           app.总览 = 读总览();
-          if (app.详情 && String(app.详情.编号) === String(项.编号)) app.详情 = 取详情(项.编号);
           const 时 = 结果.时 || 重跑.时现在();
           if (结果.好) {
             const 数 = 结果.待处理数;
@@ -861,7 +892,8 @@ function 启定时刷新(app) {
       新._总 = `${app.总览.统计.完成}/${app.总览.统计.总}`;
     }
     app.上次进度 = 新;
-    if (app.总览.明细.length) app.选中 = Math.min(app.选中 || 0, app.总览.明细.length - 1);
+    // 详情页里 app.选中 是「行号」，不能用清单项数去夹（第 6 项 15 行会被夹成 8）
+    if (!app.详情 && app.总览.明细.length) app.选中 = Math.min(app.选中 || 0, app.总览.明细.length - 1);
     app.requestRender();
   }, 刷新秒 * 1000);
   if (app.刷新定时器.unref) app.刷新定时器.unref();
