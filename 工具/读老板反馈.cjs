@@ -213,17 +213,82 @@ function 收集(天 = 2) {
   return 结果;
 }
 
+
+/**
+ * 读 GitHub 两个仓库里「最近 N 天有更新」的 open issue，取最后一条评论。
+ * 为什么要有：2026-12-04 11:42 老板在 #903 评论里追加需求（还配图），这个工具只读
+ *   TUI 备注和 22号 备注，报「最近1天没有备注、没有标记」——他的话白写。
+ *
+ * 难点（必须诚实）：老板和木婉清用同一个 GitHub 账号（gh api user = b34601512），
+ *   按作者分不出谁写的。所以只挑「短句（< 400 字）或带图」的最后一条当线索，
+ *   标题写「可能是老板的话，请确认」，绝不假装能自动判定。
+ */
+function 读GitHub(天) {
+  const { execFileSync } = require("node:child_process");
+  const 仓库们 = [
+    { 仓: "b34601512/customer-service-office-tools", 名: "木婉清仓" },
+    { 仓: "c34601512-cpu/silicon-company", 名: "硅基公司仓" },
+  ];
+  const 起 = Date.now() - 天 * 86400000;
+  const 出 = [];
+  for (const { 仓, 名 } of 仓库们) {
+    let 列表;
+    try {
+      列表 = JSON.parse(
+        execFileSync("gh", ["issue", "list", "--repo", 仓, "--state", "open", "--limit", "40", "--json", "number,title,updatedAt"], {
+          encoding: "utf8",
+          timeout: 60000,
+          stdio: ["ignore", "pipe", "ignore"],
+        }),
+      );
+    } catch {
+      continue; // gh 不可用/没登录：不拦，其它通道照读
+    }
+    for (const it of 列表) {
+      if (new Date(it.updatedAt).getTime() < 起) continue;
+      let 评;
+      try {
+        评 = JSON.parse(
+          execFileSync("gh", ["api", `repos/${仓}/issues/${it.number}/comments`, "--jq", ".[-1] // empty"], {
+            encoding: "utf8",
+            timeout: 60000,
+            stdio: ["ignore", "pipe", "ignore"],
+          }),
+        );
+      } catch {
+        continue;
+      }
+      if (!评 || !评.body) continue;
+      const 文 = String(评.body);
+      // 老板的评论通常是短句或配图；子代理/我的回帖都是长结构化文本，用长度+开头特征排掉。
+      const 像回帖 = /^(\s*数据侧|\s*已修|\s*已改|\s*已加|\s*已重跑|\s*##|\s*\*\*|\s*- |\s*\d\.)/.test(文) || /提交 `/.test(文);
+      const 像老板 = (文.length < 300 || /<img/i.test(文)) && !像回帖;
+      if (!像老板) continue;
+      出.push({
+        类型: "GitHub评论（可能是老板）",
+        来源: 名,
+        项: `#${it.number} ${it.title}`,
+        写于: new Date(评.created_at).toLocaleTimeString("zh-CN", { timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit" }),
+        文本: 文.replace(/\n/g, " ").slice(0, 300),
+      });
+    }
+  }
+  return 出;
+}
+
 function 主() {
   const { 天, json } = 参数();
   const 结果 = 收集(天);
 
+  const 评论 = 读GitHub(天);
+
   if (json) {
-    console.log(JSON.stringify({ 查了: 日期们(天), 条数: 结果.length, 项: 结果 }, null, 2));
+    console.log(JSON.stringify({ 查了: 日期们(天), 条数: 结果.length, 项: 结果.concat(评论) }, null, 2));
     return;
   }
 
-  if (结果.length === 0) {
-    console.log(`老板反馈：最近 ${天} 天没有备注、没有标记（${日期们(天).join(" / ")}）`);
+  if (结果.length === 0 && 评论.length === 0) {
+    console.log(`老板反馈：最近 ${天} 天没有备注、没有标记、GitHub 也没有新评论（${日期们(天).join(" / ")}）`);
     return;
   }
 
@@ -249,6 +314,14 @@ function 主() {
     } else {
       console.log(`  ${头} ${位置}　${x.写于}`);
       if (x.文本) console.log(`       ${x.文本}`);
+    }
+  }
+
+  if (评论.length) {
+    console.log(`\n── GitHub 最近 ${天} 天 open issue 的最后一条评论（${评论.length} 条）──`);
+    for (const c of 评论) {
+      console.log(`  [${c.来源}] ${c.项}　${c.写于}`);
+      console.log(`       ${c.文本}`);
     }
   }
 }
