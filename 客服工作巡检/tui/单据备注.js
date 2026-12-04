@@ -6,8 +6,8 @@
 // ★ 为什么不复用 tui/备注.js：那份是**按巡检项编号**存的（一项一句话，给总览用）；
 //   这里是**按 项编号 + 单号**存的（同一项里每张单各有一串往来），混在一个文件里必然互相踩。
 //
-// ★ 为什么不让人在 TUI 里直接打字：Windows 控制台 raw mode 下输入法候选框不出现，中文打不出来。
-//   写正文交给记事本：按 n 起记事本，写完关掉，程序读回来（跟 22号 界面备注、本仓 备注.js 同一套）。
+// ★ 怎么写：TUI 里按 n 开的**内联写备注弹窗**（tui/写弹窗.js，跟总看板项级备注同一套引擎，#911）。
+//   以前是起记事本写正文，老板 2026-12-04 明确不要；旧路径已删，不保留开关。
 //
 // 结构（迷你 issue，字段与 备注.js 一致）：
 //   { "6|3316605818054008763": {
@@ -25,8 +25,6 @@
 "use strict";
 const fs = require("node:fs");
 const path = require("node:path");
-const os = require("node:os");
-const { spawn } = require("node:child_process");
 
 const 记录目录 = process.env.XUNJIAN_RECORDS || "D:/桌面/木婉清/记录/巡检";
 
@@ -163,59 +161,7 @@ function 条目们(日期) {
   return Object.entries(读(日期)).map(([k, v]) => ({ 键: k, ...拆键(k), ...v }));
 }
 
-// ── 记事本小窗（异步：TUI 那边界面不许卡） ─────────────────────────────
-const 抬头分隔 = "-".repeat(50);
-
-function 提示抬头(项名, 项编号, 单号) {
-  return (
-    `# 给单号 ${单号} 写备注（${项名 || "第 " + 项编号 + " 项"}）\n` +
-    `# 想说什么直接写在下面。保存并关闭这个窗口，备注就存上了。\n` +
-    `# 不想要了就直接关闭窗口、不保存（或者把正文全删空再保存＝删除这条备注）。\n` +
-    `# 下面横线以下才是正文，横线以上这些 # 开头的行会被忽略。\n` +
-    `${抬头分隔}\n`
-  );
-}
-
-/** 去掉抬头里的 # 说明行，只留正文 */
-function 去抬头(全文) {
-  return String(全文 || "")
-    .split("\n")
-    .filter((行) => !行.startsWith("#") && !new RegExp(`^${抬头分隔}$`).test(行))
-    .join("\n")
-    .trim();
-}
-
-/**
- * 起记事本写正文，关窗后回调。
- * 完成(正文文本, 退出码, 错误)；正文为空串＝删这条。
- */
-function 记事本写({ 项编号, 项名, 单号, 原文本, 完成 }, 日期) {
-  const 临时 = path.join(os.tmpdir(), `单据备注-${项编号}-${Date.now()}.txt`);
-  fs.writeFileSync(临时, 提示抬头(项名, 项编号, 单号) + (原文本 || ""), "utf8");
-  const 收尾 = (码, 错) => {
-    let 正文 = "";
-    try {
-      正文 = 去抬头(fs.readFileSync(临时, "utf8"));
-    } catch {
-      /* 读不到就按空处理，下面会回报失败 */
-    } finally {
-      try {
-        fs.unlinkSync(临时);
-      } catch {}
-    }
-    if (typeof 完成 === "function") 完成(正文, 码, 错 || null);
-  };
-  let 子;
-  try {
-    子 = spawn("notepad.exe", [临时], { stdio: "ignore", windowsHide: false });
-  } catch (错) {
-    收尾(-1, 错);
-    return null;
-  }
-  子.on("error", (错) => 收尾(-1, 错));
-  子.on("exit", (码) => 收尾(码, null));
-  return 子;
-}
+// 备注怎么写：统一在 tui/写弹窗.js 的内联弹窗里（#911），本文件只管数据真源（读/写/设/追加对话/改状态）。
 
 function 天数们(天 = 2) {
   const 出 = [];
@@ -319,7 +265,4 @@ module.exports = {
   取,
   有条,
   条目们,
-  去抬头,
-  提示抬头,
-  记事本写,
 };

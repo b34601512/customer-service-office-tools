@@ -25,8 +25,11 @@ const { 取详情, 有编号: 有详情, 来源表: 详情来源表 } = require(
 // #896：售后接待量四路页（直接接待/电话接听/电话外呼/小蟹私域）。数据只由 数据源/接待量多维度.cjs 提供，
 // 本文件只负责「按 t 打开、按 Esc 回去」，不在看板里重算任何接待量。
 const 接待量页 = require("./接待量页");
-// 折行提到 tui/文本.js 一处（弹窗和接待量页共用），行为不变。
-const { 折行 } = require("./文本");
+// 弹窗骨架（造弹窗/叠加弹窗）和写备注编辑框：总看板与明细页共用同一套（#911）。
+const { 造弹窗, 叠加弹窗 } = require("./弹窗");
+const 写弹窗 = require("./写弹窗");
+const 粘贴 = require("./粘贴");
+const 独立小窗 = require("./独立小窗");
 const 重跑 = require("./重跑");
 const 重跑命令 = require("./重跑命令");
 const { 状态色: 色板, 状态符: 符, 着色选中 } = require("./颜色");
@@ -194,72 +197,14 @@ function 画条(分, 母, 宽, 闪, 满色) {
 }
 
 // 备注弹窗：盖在清单上面（老板 issue #871 要的「弹窗TUI效果」）。
-// 只读——写还是靠 n 起记事本（TUI 里中文输入法打不出来）。
-// 把弹窗叠到主界面上：底层整屏变暗（dim），弹窗行居中覆盖、实色背景（老板 2026-12-02 18:2x 要的模态效果）。
-// 这是 TUI 弹窗的本质：不新开窗口，就在同一块字符画布上「盖一层」。
-// ── 弹窗骨架（黎路遥 issue #872 规格，2026-12-02）
-//   宽度＝终端 80%（至少 60）｜水平垂直居中｜双线边框｜实色底｜1 格内边距
-//   自动折行（按显示宽度，中文算 2）｜右侧＋底部 1 格纯黑阴影｜底层整屏 Dim
-const 弹窗宽比 = 0.8;
+// 弹窗骨架（造弹窗/叠加弹窗，#872 规格）和写备注编辑框已搬到 tui/弹窗.js + tui/写弹窗.js：
+//   总看板、明细页（单据备注）共用同一套引擎，不再各留一份（#911）。
 
-// 画一个符合 #872 规格的弹窗框，正文由 塞() 一行行喂进去
-function 造弹窗(app宽, 标题) {
-  const 总宽 = Math.max(60, Math.floor(app宽 * 弹窗宽比));
-  const 内宽 = 总宽 - 4; // 左右边框 1 + 内边距 1
-  const 行们 = [];
-  const 双 = (左, 中, 右) => 左 + "═".repeat(内宽 + 2) + 右;
-  const 单 = (左, 中, 右) => 左 + "─".repeat(内宽 + 2) + 右;
-  // 一行框内内容：║ + 空格(padding) + 正文补齐 + 空格(padding) + ║
-  const 框行 = (正文, 色) => {
-    const 补齐 = Math.max(0, 内宽 - 显示宽度(正文));
-    return 着色底("║", "brightCyan", "bgDark") + 着色底(" ", "brightWhite", "bgDark") + 着色底(正文, 色 || "brightWhite", "bgDark") + 着色底(" ".repeat(补齐), "brightWhite", "bgDark") + 着色底(" ", "brightWhite", "bgDark") + 着色底("║", "brightCyan", "bgDark");
-  };
-  return {
-    内宽,
-    行们,
-    双,
-    单,
-    框行,
-    塞: (文, 色) => {
-      // 自动折行：一段长文拆成多行，每行都不超内宽（#872 硬要求）
-      for (const 段 of 折行(文, 内宽)) {
-        行们.push(着色底("║", "brightCyan", "bgDark") + 着色底(" ", "brightWhite", "bgDark") + 着色底(段 + " ".repeat(Math.max(0, 内宽 - 显示宽度(段))), 色 || "brightWhite", "bgDark") + 着色底(" ", "brightWhite", "bgDark") + 着色底("║", "brightCyan", "bgDark"));
-      }
-    },
-    框: (文, 色) => 行们.push(框行(文, 色)),
-    线: (型) => 行们.push(着色底(型 === "双" ? 双("╠", "╬", "╣") : 单("╟", "┼", "╢"), "brightCyan", "bgDark")),
-    完成: () => 行们.push(着色底(双("╚", "╩", "╝"), "brightCyan", "bgDark")),
-  };
-}
-
-// 叠加到主界面：底层整屏 Dim + 弹窗居中 + 右侧/底部 1 格纯黑阴影（悬浮感）
-function 叠加弹窗(底层们, 弹窗们, 总宽) {
-  if (!弹窗们 || !弹窗们.length) return 底层们;
-  const 底 = 底层们.map((行) => 着色(行, "dim"));
-  const 起 = Math.max(0, Math.floor((底.length - 弹窗们.length - 1) / 2)); // -1 给底部阴影留位
-  const 弹宽 = Math.max(...弹窗们.map((行) => 显示宽度(行)));
-  const 左 = Math.max(0, Math.floor((总宽 - 弹宽) / 2));
-  // issue #877（黎路遥截图 + Gemini 分析）三个视觉 bug：
-  //   a) 弹窗左侧的定位空格之前跟正文一起上了深蓝底色 → 深蓝从左铺到屏幕最左。
-  //      定位空格必须**不带底色**，底色只填在边框内部。
-  //   b) 阴影原来是 48;5;250（亮灰），在深色主题上看着像白边，不是阴影。改纯深黑 232。
-  //   c) 底部阴影原来从弹窗左边界开始画；对齐到「左边框 +1」，才不会在左下角拖一条尾巴。
-  const 影 = (s) => `[48;5;232m${s}[0m`;
-  const 结果 = 底.slice();
-  for (let i = 0; i < 弹窗们.length; i += 1) {
-    const 位 = 起 + i;
-    if (位 >= 结果.length) 结果.push("");
-    结果[位] = " ".repeat(左) + 着色(弹窗们[i], "bgDark") + 影(" ");
-  }
-  const 影位 = 起 + 弹窗们.length;
-  if (影位 < 结果.length + 1) 结果[影位] = " ".repeat(左 + 1) + 影(" ".repeat(Math.max(0, Math.min(总宽 - 左 - 1, 弹宽))));
-  return 结果;
-}
 
 function 画明细弹窗(app, app宽) {
   const 弹 = app.弹窗;
   const 项 = 弹.项;
-  const 窗 = 造弹窗(app宽, 项.名);
+  const 窗 = 造弹窗(app宽);
   窗.行们.push(着色底(窗.双("╔", "╦", "╗"), "brightCyan", "bgDark"));
   窗.框(`第 ${项.位置 || 项.编号} 项 · ${项.名}`, "brightWhite");
   窗.线("双");
@@ -282,26 +227,9 @@ function 画明细弹窗(app, app宽) {
 }
 
 function 画写弹窗(app, app宽) {
-  const 弹 = app.弹窗;
-  const 窗 = 造弹窗(app宽, 弹.名);
-  窗.行们.push(着色底(窗.双("╔", "╦", "╗"), "brightCyan", "bgDark"));
-  窗.框(" 写备注 · " + 弹.名, "brightWhite");
-  窗.线("双");
-  窗.塞("", "white");
-  窗.塞("", "white");
-  // 输入行：内容按内宽-2 折行显示，末行接光标
-  const 前 = 弹.缓冲;
-  const 行们 = 折行("> " + 前, 窗.内宽);
-  行们.forEach((段, i) => {
-    const 是末 = i === 行们.length - 1;
-    const 正文 = 着色(段, "brightWhite") + (是末 ? 着色("█", "reverse") : "");
-    窗.行们.push(着色底("║", "brightCyan", "bgDark") + 着色底(" ", "brightWhite", "bgDark") + 着色底(段, "brightWhite", "bgDark") + (是末 ? 着色底("█", "brightWhite", "bgDark") : "") + 着色底(" ".repeat(Math.max(0, 窗.内宽 - 显示宽度(段) - (是末 ? 1 : 0))), "brightWhite", "bgDark") + 着色底(" ", "brightWhite", "bgDark") + 着色底("║", "brightCyan", "bgDark"));
-  });
-  窗.塞("", "white");
-  窗.塞("", "white");
-  窗.线("单");
-  窗.框("回车保存　Esc 取消　全删空=删除　Ctrl+N 小窗(中文稳)", "brightYellow");
-  窗.完成();
+  // 写在弹窗里直接编辑（#911）：字形光标、显示宽度折行、光标格反色，全部在 tui/写弹窗.js。
+  const 窗 = 造弹窗(app宽);
+  写弹窗.画整窗(app.弹窗, 窗);
   return 窗.行们;
 }
 
@@ -310,7 +238,7 @@ function 画备注弹窗(app, app宽) {
   if (!弹) return [];
   if (弹.种 === "写") return 画写弹窗(app, app宽);
   if (弹.种 === "明细") return 画明细弹窗(app, app宽);
-  const 窗 = 造弹窗(app宽, 弹.名);
+  const 窗 = 造弹窗(app宽);
   const 状态 = 弹.状态 || "开";
   const 弹状态色 = 状态 === "已关" ? 色板.完成 : 状态 === "已答" ? 色板.进行中 : 色板.待办;
   窗.行们.push(着色底(窗.双("╔", "╦", "╗"), "brightCyan", "bgDark"));
@@ -440,6 +368,7 @@ function 进详情(app, 项) {
   app.选中 = 0; // 详情页的行号从 0 开始
   app.详情滚动 = 0;
   app.单据看 = null;
+  app.单据写 = null;
   app.提示 = "";
 }
 
@@ -447,6 +376,7 @@ function 出详情(app) {
   app.详情 = null;
   app.详情滚动 = 0;
   app.单据看 = null;
+  app.单据写 = null;
   app.明细提示 = "";
   app.选中 = Number.isFinite(app.清单选中) ? app.清单选中 : 0;
   app.清单选中 = undefined;
@@ -474,6 +404,22 @@ function 打开项(app, 项) {
     return;
   }
   app.提示 = `「${项.名}」没有独立界面、也没有订单级 runtime：结果看巡检单备注和回执。`;
+}
+
+// 项级备注：在弹窗里直接编辑（#911）。存盘仍走 备注.设——落盘位置与字段一个字不动。
+function 开项写弹窗(app, 项) {
+  app.弹窗 = 写弹窗.开({
+    名: 项.名,
+    原文本: (项.老板备注 && 项.老板备注.文本) || "",
+    存(正文) {
+      const 保住 = 备注.设(项.编号, 正文);
+      app.总览 = 读总览();
+      return 保住 ? `备注已存：${项.名}` : `已清空备注：${项.名}`;
+    },
+    小窗: () => 独立小窗.起项(项.编号, 项.名),
+  });
+  app.提示 = "";
+  return app.弹窗;
 }
 
 function 造清单页() {
@@ -674,30 +620,12 @@ function 造清单页() {
       if (app.弹窗) {
         // 写模式（n 进来的）：键盘全归弹窗，别漏到底层清单
         if (app.弹窗.种 === "写") {
-          const 弹 = app.弹窗;
-          if (键 === "escape") {
-            app.弹窗 = null;
-            app.提示 = "已取消（没保存）";
-          } else if (键 === "enter") {
-            const 保住 = 备注.设(弹.项.编号, 弹.缓冲);
-            app.总览 = 读总览();
-            app.弹窗 = null;
-            app.提示 = 保住 ? `备注已存：${弹.项.名}` : `已清空备注：${弹.项.名}`;
-          } else if (键 === "backspace") {
-            弹.缓冲 = 弹.缓冲.slice(0, -1);
-          } else if (键 === "ctrl-n") {
-            // 中文进不来时的后路：起独立小窗（普通控制台，输入法正常）
-            const 脚本 = path.join(__dirname, "备注输入窗.cjs");
-            try {
-              spawn("cmd.exe", ["/c", "start", "", process.execPath, 脚本, String(弹.项.编号), 弹.项.名], { detached: true, stdio: "ignore" }).unref();
-              app.弹窗 = null;
-              app.提示 = "已开小窗（中文稳）；写完回来看板按 r 刷新";
-            } catch (e) {
-              app.提示 = `开小窗失败：${e.message}`;
-            }
-          } else if (typeof 键 === "string" && [...键].length === 1 && 键 >= " ") {
-            弹.缓冲 = (弹.缓冲 + 键).slice(0, 200);
-          }
+          const 果 = 写弹窗.处理键(键, app.弹窗, {
+            内宽: 造弹窗(app.columns).内宽,
+            粘贴文本: app.粘贴文本,
+          });
+          if (果.关了) app.弹窗 = null;
+          if (果.提示 !== undefined) app.提示 = 果.提示;
           app.requestRender();
           return true;
         }
@@ -710,15 +638,10 @@ function 造清单页() {
           }
           app.提示 = "";
         } else if (键 === "n") {
+          // 看备注/明细弹窗里按 n 直接改成写模式（#911：不再另开外部窗口）
           const 项 = app.弹窗.项;
           app.弹窗 = null;
-          const 脚本 = path.join(__dirname, "备注输入窗.cjs");
-          try {
-            spawn("cmd.exe", ["/c", "start", "", process.execPath, 脚本, String(项.编号), 项.名], { detached: true, stdio: "ignore" }).unref();
-            app.提示 = `已开备注小窗：${项.名}（写完回来按 r 刷新）`;
-          } catch (e) {
-            app.提示 = `开小窗失败：${e.message}`;
-          }
+          开项写弹窗(app, 项);
         } else if (键 === "c") {
           备注.改状态(app.弹窗.项.编号, "已关");
           app.总览 = 读总览();
@@ -739,6 +662,12 @@ function 造清单页() {
       //   能在详情页按到的键到此为止，不往下漏（免得误开窗、误改清单选中）。
       if (app.详情) {
         const 页 = 取明细页(app, app.详情);
+        // 写单据备注弹窗开着：键盘全归弹窗（Esc 是取消编辑，不是退出详情）#911
+        if (app.单据写) {
+          页.handleKey(键, app);
+          app.requestRender();
+          return true;
+        }
         // 单据备注面板开着：Esc 先收面板，再按才退详情（issue #902(b)）
         if (app.单据看 && (键 === "escape" || 键 === "left" || 键 === "backspace" || 键 === "q")) {
           页.handleKey("escape", app);
@@ -812,19 +741,10 @@ function 造清单页() {
         return true;
       }
       if (键 === "n") {
-        // 弹窗内直接写（模态）：实色背景弹窗 + 输入框，Enter 保存、Esc 取消。
-        // 中文能不能进取决于终端输入法；进不来时按 Ctrl+N 起独立小窗（普通模式，中文稳）。
+        // 弹窗内直接写（模态）：实色背景弹窗＋字形光标，Enter 保存、Esc 取消。
+        // 中文能不能直接打取决于终端输入法；进不来时 Ctrl+N 起独立小窗，或直接粘进来（#911）。
         const 项 = 总览.明细[app.选中 || 0];
-        if (项) {
-          app.弹窗 = {
-            种: "写",
-            项,
-            缓冲: (项.老板备注 && 项.老板备注.文本) || "",
-            名: 项.名,
-            光标: true,
-          };
-          app.提示 = "";
-        }
+        if (项) 开项写弹窗(app, 项);
         app.requestRender();
         return true;
       }
@@ -958,6 +878,8 @@ function 主程序() {
     pages: [造清单页()],
     statusBarProvider: () => [`${今天()}　客服总指挥部：各项状态＋进度，明细在各专项 TUI`, ``],
   });
+  // 粘贴整段进备注框（bracketed paste）；不然多行中文会被框架拆成一个个 Enter
+  粘贴.装(app);
   app.start();
   return app;
 }

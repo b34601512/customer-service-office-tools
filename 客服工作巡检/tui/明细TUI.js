@@ -13,6 +13,10 @@ const 共享 = "D:/硅基公司/共享/工具/tui";
 const { TUI应用 } = require(path.join(共享, "tuiApp.js"));
 const { 着色 } = require(path.join(共享, "ansi.js"));
 const { 显示宽度, 截断 } = require(path.join(共享, "width.js"));
+const { 造弹窗, 叠加弹窗 } = require("./弹窗");
+const 写弹窗 = require("./写弹窗");
+const 粘贴 = require("./粘贴");
+const 独立小窗 = require("./独立小窗");
 const 单据备注 = require("./单据备注");
 const { 状态色 } = require("./颜色");
 
@@ -85,21 +89,31 @@ function 备注面板行(条, 单号, 宽) {
   return 行们;
 }
 
-/** 记本本写完回来：存盘 + 更新提示（打印在本页底部，不靠总看板的提示行） */
-function 存单据备注(app, 项编号, 单号, 正文, 错) {
-  if (错) {
-    app.明细提示 = `备注没存上：${错.message || 错}`;
-    app.requestRender();
-    return;
-  }
-  try {
-    const 保住 = 单据备注.设(项编号, 单号, 正文);
-    app.明细提示 = 保住 ? `备注已存：${单号}` : `已清空 ${单号} 的备注`;
-    if (app.单据看) app.单据看 = { ...app.单据看, 滚: 0 };
-  } catch (错2) {
-    app.明细提示 = `备注没存上：${错2.message}`;
-  }
-  app.requestRender();
+/** 存单据备注：写备注弹窗 Enter 时调（落盘仍走 单据备注.设，格式/位置不变），返回提示语 */
+function 存单据备注(app, 项编号, 单号, 正文) {
+  const 保住 = 单据备注.设(项编号, 单号, 正文);
+  if (app.单据看) app.单据看 = { ...app.单据看, 滚: 0 };
+  const 话 = 保住 ? `备注已存：${单号}` : `已清空 ${单号} 的备注`;
+  app.明细提示 = 话;
+  return 话;
+}
+
+/** 单据备注的内联写弹窗（#911）：不再起外部编辑器，就在这块画布上盖一层 */
+function 开单据写(app, 项编号, 单号, 项名, 原文本) {
+  app.单据写 = 写弹窗.开({
+    名: 单号,
+    标题: "写单据备注",
+    原文本,
+    存: (正文) => 存单据备注(app, 项编号, 单号, 正文),
+    小窗: () => 独立小窗.起单(项编号, 单号, 项名),
+  });
+  app.明细提示 = "";
+  return app.单据写;
+}
+
+function 画单据写(app) {
+  const 窗 = 造弹窗(app.columns);
+  return 写弹窗.画整窗(app.单据写, 窗);
 }
 
 /** 页面上实际有哪些列（#906：找不到单号列时要把实际列名说出来，别只说「没有」） */
@@ -120,8 +134,6 @@ function 造明细页(配置) {
   const { 标题, 取数据, 群通知 } = 配置;
   // issue #906：单号列按候选列名从**这份数据的列头**里认（改单表/补差表/交接表叫法不同），
   //   不再靠调用方把列名写死在配置里——数据换列名，按键就该跟着认到新列。
-  // 记事本入口可注入：测试用假实现，绝不真弹窗
-  const 记事本写 = 配置.记事本写 || 单据备注.记事本写;
   return {
     key: "明细",
     title: "明细",
@@ -255,13 +267,26 @@ function 造明细页(配置) {
       }
       if (app.明细提示) 行.push("  " + 着色(截断(String(app.明细提示), Math.max(20, app.columns - 4)), /失败|没存上|写不了|错/.test(String(app.明细提示)) ? 状态色.失败 : 状态色.完成));
       行.push("  " + 着色(`↑↓ 选行　PgUp/PgDn 翻页　r 重读${单号列 >= 0 ? "　n 写单据备注　v 看往来" : ""}　Esc/q 返回`, "white"));
-      return 行;
+      // 写单据备注弹窗：盖在本页内容上（#911，跟总看板同一套引擎）
+      return app.单据写 ? 叠加弹窗(行, 画单据写(app), app.columns) : 行;
     },
     handleKey(键, app) {
       const 数 = 取数据();
       const 平行们 = 全行们(数);
       const 总 = 平行们.length;
       const 步 = Math.max(3, app.contentHeight - 7);
+
+      // 写单据备注弹窗开着：键盘全归它（#911）
+      if (app.单据写) {
+        const 果 = 写弹窗.处理键(键, app.单据写, {
+          内宽: 造弹窗(app.columns).内宽,
+          粘贴文本: app.粘贴文本,
+        });
+        if (果.关了) app.单据写 = null;
+        if (果.提示 !== undefined) app.明细提示 = 果.提示;
+        app.requestRender();
+        return true;
+      }
 
       // 单据备注面板打开时，按键归面板：↑↓ 翻看往来，Esc/v 收起；不穿透到行选择
       if (app.单据看) {
@@ -283,7 +308,7 @@ function 造明细页(配置) {
         return true;
       }
 
-      // 单据备注：n 写（起记事本，中文稳）、v 看往来（issue #902(b)）
+      // 单据备注：n 在弹窗里写（#911）、v 看往来（issue #902(b)）
       const 列 = 数 && Array.isArray(数.列头) ? 单据备注.找单号列(数.列头) : -1;
       if ((键 === "n" || 键 === "v") && 列 < 0) {
         // 不能装作没看见按键（老板最恨「按了没反应」）；没认到列时要把实际列名说出来，
@@ -315,15 +340,9 @@ function 造明细页(配置) {
           return true;
         }
         const 原 = 单据备注.取(项编号, 单号);
-        app.明细提示 = `正在写 ${单号} 的备注…（记事本关掉就存上）`;
+        // #911：单据备注也在弹窗里直接写（不再起外部编辑器）
+        开单据写(app, 项编号, 单号, 标题, (原 && 原.文本) || "");
         app.requestRender();
-        记事本写({
-          项编号,
-          项名: 标题,
-          单号,
-          原文本: (原 && 原.文本) || "",
-          完成: (正文, 码, 错) => 存单据备注(app, 项编号, 单号, 正文, 错),
-        });
         return true;
       }
 
@@ -356,6 +375,8 @@ function 起明细TUI(配置) {
     pages: [造明细页(配置)],
     onExit: () => process.exit(0),
   });
+  // 粘贴整段进备注框（bracketed paste），不然多行中文会被拆成一个个 Enter
+  粘贴.装(app);
   app.选中 = 0;
   app.start();
   return app;
