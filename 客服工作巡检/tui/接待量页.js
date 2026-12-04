@@ -48,6 +48,12 @@ function 值文(值) {
   return 值 === null || 值 === undefined ? "—" : String(值);
 }
 
+/** 总数/按人数的显示：有数就千分位，没数就是 —（绝不把 undefined 印在页面上） */
+function 数文(值) {
+  const n = Number(值);
+  return Number.isFinite(n) ? 千分(n) : "—";
+}
+
 function 取维度(数据, 名) {
   const 们 = 数据 && Array.isArray(数据.维度) ? 数据.维度 : [];
   return 们.find((d) => d && d.名 === 名) || null;
@@ -78,7 +84,7 @@ function 按人表行们(按人, 宽) {
   const 人 = Array.isArray(按人) ? 按人 : [];
   if (!人.length) return ["      本月按人：读取器没给按人明细（不显示空表，也不补 0）"];
   const 名宽 = Math.max(6, ...人.map((p) => 显示宽度(String(p.姓名 || ""))));
-  const 值宽 = Math.max(6, ...人.map((p) => 显示宽度(千分(p.值))));
+  const 值宽 = Math.max(6, ...人.map((p) => 显示宽度(数文(p.值))));
   const 边框 = (左, 中, 右) => 左 + "─".repeat(名宽 + 2) + 中 + "─".repeat(值宽 + 2) + 右;
   const 行 = (姓名, 值, 头) =>
     "      " +
@@ -91,7 +97,7 @@ function 按人表行们(按人, 宽) {
   出.push("      " + 着色(边框("┌", "┬", "┐"), "gray"));
   出.push(行("姓名", "接待量", true));
   出.push("      " + 着色(边框("├", "┼", "┤"), "gray"));
-  for (const p of 人) 出.push(行(String(p.姓名 || ""), 千分(p.值), false));
+  for (const p of 人) 出.push(行(String(p.姓名 || ""), 数文(p.值), false));
   出.push("      " + 着色(边框("└", "┴", "┘"), "gray"));
   return 出;
 }
@@ -131,7 +137,7 @@ function 一维行们(数据, 名, 宽) {
   if (d.备选) {
     行们.push(
       "      " +
-        着色(`本月（整月明细）：${千分(d.备选.值)}｜按人看本月，因为平台明细是整月的`, "brightWhite"),
+        着色(`本月（整月明细）：${数文(d.备选.值)}｜按人看本月，因为平台明细是整月的`, "brightWhite"),
     );
     行们.push(...段行们(`时间范围 ${d.备选.时间范围}　来源 ${d.备选.来源}`, 宽, 6, "white"));
     if (d.备选.说明) 行们.push(...段行们(`说明：${d.备选.说明}`, 宽, 6, "white"));
@@ -294,4 +300,4 @@ function 页脚(app) {
   );
 }
 
-module.exports = { 渲染, 造行们, 载入, 打开, 关闭, 处理键, 页脚, 总说明, 今天, 千分, 取缺口原因, 维度顺序 };
+module.exports = { 渲染, 造行们, 载入, 打开, 关闭, 处理键, 页脚, 总说明, 今天, 千分, 数文, 取缺口原因, 维度顺序 };
