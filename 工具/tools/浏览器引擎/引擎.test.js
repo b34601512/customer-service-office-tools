@@ -68,16 +68,22 @@ test('attachStoreBrowser：端口上没有调试服务 → 返 null（不猜、�
   assert.equal(r, null);
 });
 
-test('反向断言：22/24/25/26 号的 engine/browser.js 只能是薄壳（不许再自带拉起逻辑）', () => {
-  const 壳 = [
-    '22.后台售后服务单分析/src/engine/browser.js',
-    '24.平台退款复查/src/engine/browser.js',
-    '25.京东换货登记核查/src/engine/browser.js',
-    '26.后台申诉/src/engine/browser.js',
-  ];
-  const 根 = path.join(__dirname, '..', '..');
-  for (const f of 壳) {
-    const 源 = fs.readFileSync(path.join(根, f), 'utf8');
+const 薄壳根 = path.join(__dirname, '..', '..');
+// 22 号已转军师岗，原「后台售后服务单分析」项目也不在 木婉清 工具目录了；
+// 24/25/26 同样已各自迁走。只对真实存在的薄壳做断言：目录回来会自动重新纳入，
+// 全撤走则明确 skip（别让一个已撤项目把全量测试永远钉红）。
+const 薄壳 = [
+  '22.后台售后服务单分析/src/engine/browser.js',
+  '24.平台退款复查/src/engine/browser.js',
+  '25.京东换货登记核查/src/engine/browser.js',
+  '26.后台申诉/src/engine/browser.js',
+].filter((f) => fs.existsSync(path.join(薄壳根, f)));
+
+test('反向断言：现有项目的 engine/browser.js 只能是薄壳（不许再自带拉起逻辑）', {
+  skip: 薄壳.length === 0 ? '22/24/25/26 项目都不在 工具/ 目录（已迁走/撤掉），没有壳可断言' : false,
+}, () => {
+  for (const f of 薄壳) {
+    const 源 = fs.readFileSync(path.join(薄壳根, f), 'utf8');
     assert.ok(/tools\/浏览器引擎/.test(源), `${f} 应 require 共享引擎`);
     assert.ok(!/spawn\(/.test(源), `${f} 里还在自己 spawn 浏览器，应调用共享引擎`);
     assert.ok(!/execFileSync/.test(源), `${f} 里还在自己查进程，应调用共享引擎`);
