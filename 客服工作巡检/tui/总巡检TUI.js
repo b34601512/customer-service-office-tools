@@ -14,7 +14,7 @@ const { spawn } = require("node:child_process");
 const 共享 = "D:/硅基公司/共享/工具/tui";
 const { TUI应用 } = require(path.join(共享, "tuiApp.js"));
 const { 着色, 着色底 } = require(path.join(共享, "ansi.js"));
-const { 适配宽度, 显示宽度, 右侧补齐, 截断 } = require(path.join(共享, "width.js"));
+const { 适配宽度, 显示宽度, 截断 } = require(path.join(共享, "width.js"));
 const { 读总览, 今天 } = require("./读巡检单");
 const { 取界面 } = require("./界面清单");
 const { 取进度, 清缓存, 清一项缓存, 记一项缓存 } = require("./进度");
@@ -24,7 +24,7 @@ const 备注 = require("./备注");
 const { 取详情, 有编号: 有详情, 来源表: 详情来源表 } = require("./项详情");
 const 重跑 = require("./重跑");
 const 重跑命令 = require("./重跑命令");
-const { 状态色: 色板, 状态符: 符 } = require("./颜色");
+const { 状态色: 色板, 状态符: 符, 选中底 } = require("./颜色");
 
 const 起TUI = "D:/桌面/木婉清/工具/起TUI.cjs";
 const 换行 = /\r?\n/;
@@ -144,6 +144,34 @@ function 数字段(文本) {
 function 表格行(列宽们, 单元们, 纯文 = false) {
   const 各段 = 单元们.map((c, i) => " " + (纯文 ? 单元纯渲染(c, 列宽们[i]) : 单元渲染(c, 列宽们[i])) + " ");
   return 线.竖 + 各段.join(线.竖) + 线.竖;
+}
+
+// 选中行渲染（issue #903 追加：老板 11:42「选中后是否也可以是绿点呢」）。
+// 旧的写法是整行纯文反色，语义色全丢——完成绿 ● 变成黑点。
+// 现在按格子渲染：普通格子纯反色（亮底黑字）；状态格若带三态色，则把该色当**底**、字设亮白，
+// 再整体反色 —— 反色交换后＝语义色字 + 亮白底，跟选中条连成一块。
+// 例：完成格 → 7m 42m 97m ● → 显示绿点 + 亮白底；未做灰点用 bgGray，失败红叉用 bgRed。
+// 只映射三态（选中底 表在 颜色.js）；进行中青/待办黄在亮白底上对比度太低，保持纯反色黑字。
+function 选中行渲染(列宽们, 单元们, 总宽) {
+  const 段们 = [];
+  const 推 = (文, 背) => {
+    const 体 = 背 ? 着色底(文, "brightWhite", 背) : String(文);
+    段们.push(着色(体, "reverse"));
+  };
+  推("  ");
+  推(线.竖);
+  let 表宽 = 1;
+  for (let i = 0; i < 单元们.length; i += 1) {
+    const 单元 = 单元们[i];
+    推(" ");
+    推(单元纯渲染(单元, 列宽们[i]), 选中底[单元 && 单元.色]);
+    推(" ");
+    推(线.竖);
+    表宽 += 列宽们[i] + 3;
+  }
+  const 补 = Math.max(0, 总宽 - 2 - 表宽);
+  if (补 > 0) 推(" ".repeat(补));
+  return 段们.join("");
 }
 
 // 进度条：实心 █ + 淡底 ░（照 1号 reports.js 的 buildBar）；满格亮绿、未满绿、一点没动的暗灰。
@@ -611,8 +639,7 @@ function 造清单页() {
           行.push("");
         } else if (项.类型 === "数据") {
           const 点 = 项.序 === 选中;
-          const 行文 = "  " + 表格行(列宽们, 项.单元们, 点);
-          行.push(点 ? 着色(右侧补齐(行文, app.columns), "reverse") : 行文);
+          行.push(点 ? 选中行渲染(列宽们, 项.单元们, app.columns) : "  " + 表格行(列宽们, 项.单元们));
         } else {
           行.push(项.文本);
         }
@@ -921,4 +948,4 @@ function 主程序() {
 
 if (require.main === module) 主程序();
 
-module.exports = { 造清单页, 主程序, 起一个, 算列宽, 项按键, 待办格, 状态格 };
+module.exports = { 造清单页, 主程序, 起一个, 算列宽, 项按键, 待办格, 状态格, 选中行渲染 };
