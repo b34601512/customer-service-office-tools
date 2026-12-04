@@ -13,6 +13,8 @@ const 共享 = "D:/硅基公司/共享/工具/tui";
 const { TUI应用 } = require(path.join(共享, "tuiApp.js"));
 const { 着色 } = require(path.join(共享, "ansi.js"));
 const { 显示宽度, 截断 } = require(path.join(共享, "width.js"));
+const 单据备注 = require("./单据备注");
+const { 状态色 } = require("./颜色");
 
 const 线 = { 横: "─", 竖: "│", 上左: "┌", 上中: "┬", 上右: "┐", 左中: "├", 中: "┼", 右中: "┤", 下左: "└", 下中: "┴", 下右: "┘" };
 
@@ -43,7 +45,7 @@ function 算列宽(定义们, 总宽) {
   const 可用 = Math.max(30, 总宽 - 2) - (定义们.length + 1) - 定义们.length * 2;
   const 合计 = 定义们.reduce((s, x) => s + x, 0);
   if (合计 <= 可用) {
-    // 有富余就全给最后一列，让右边框贴到窗口右边（否则表格只占半屏，看着像没画完）
+    // 有富余就全给最后一列，让右边框贴到窗口右边（否则只占半屏，看着像没画完）
     const 宽们 = 定义们.slice();
     宽们[宽们.length - 1] += 可用 - 合计;
     return 宽们;
@@ -52,8 +54,60 @@ function 算列宽(定义们, 总宽) {
   return 定义们.map((w) => Math.max(6, Math.floor(w * 比)));
 }
 
+// ── 单据备注（issue #902(b)） ──────────────────────────────────────
+// 明细页里「某张单」的往来。跟 tui/备注.js 分开存：那份按巡检项存，这份按「项编号+单号」存。
+// 面板高度固定算法：渲染和按键两处共用，否则滚到底会多滚/少滚。
+function 面板高(app, 行数) {
+  return Math.min(行数, Math.max(3, Math.min(9, app.contentHeight - 14)));
+}
+
+/** 备注面板的完整行数（彩色串）；渲染再按 面板高 切片 */
+function 备注面板行(条, 单号, 宽) {
+  const 色 = 条.状态 === "已关" ? 状态色.完成 : 条.状态 === "已答" ? 状态色.进行中 : 状态色.待办;
+  const 行们 = [];
+  行们.push("  " + 着色(`── 单据备注 · ${单号} ──`, "brightCyan"));
+  行们.push("  " + 着色(`状态 ${条.状态 || "开"}　写于 ${条.写于 || ""}`, 色));
+  行们.push("  " + 着色("我写的：", "brightYellow") + 着色(截断(String(条.文本 || ""), Math.max(8, 宽 - 14)), "brightWhite"));
+  const 对话 = Array.isArray(条.对话) ? 条.对话 : [];
+  if (对话.length) {
+    行们.push("  " + 着色("往来：", "brightCyan"));
+    for (const 句 of 对话) {
+      行们.push(
+        "    " +
+          着色(`${句.谁 || ""} ${句.时 || ""}：`, 句.谁 === "木婉清" ? 状态色.完成 : 状态色.待办) +
+          着色(截断(String(句.文本 || ""), Math.max(8, 宽 - 20)), "brightWhite"),
+      );
+    }
+  } else {
+    行们.push("  " + 着色("（还没有往来）", "white"));
+  }
+  行们.push("  " + 着色("↑↓ 翻看　v/Esc 收起", "white"));
+  return 行们;
+}
+
+/** 记本本写完回来：存盘 + 更新提示（打印在本页底部，不靠总看板的提示行） */
+function 存单据备注(app, 项编号, 单号, 正文, 错) {
+  if (错) {
+    app.明细提示 = `备注没存上：${错.message || 错}`;
+    app.requestRender();
+    return;
+  }
+  try {
+    const 保住 = 单据备注.设(项编号, 单号, 正文);
+    app.明细提示 = 保住 ? `备注已存：${单号}` : `已清空 ${单号} 的备注`;
+    if (app.单据看) app.单据看 = { ...app.单据看, 滚: 0 };
+  } catch (错2) {
+    app.明细提示 = `备注没存上：${错2.message}`;
+  }
+  app.requestRender();
+}
+
 function 造明细页(配置) {
   const { 标题, 取数据, 群通知 } = 配置;
+  // 哪一列是单号（配了这项才开单据备注；不能按列位置硬编码，各项目列不一样）
+  const 单号列名 = 配置.单号列 || "";
+  // 记事本入口可注入：测试用假实现，绝不真弹窗
+  const 记事本写 = 配置.记事本写 || 单据备注.记事本写;
   return {
     key: "明细",
     title: "明细",
@@ -99,11 +153,31 @@ function 造明细页(配置) {
       行.push("  " + 表格行(列宽们, 数.列头.map((h) => ({ 文: h.文, 对齐: h.对齐 || "left" }))));
       行.push("  " + 横线(列宽们, 线.左中, 线.中, 线.右中));
 
+      // ── 单据备注：选中行是哪张单、有没有备注；面板展开时占底部若干行 ──
+      const 选中 = Math.min(app.选中 || 0, Math.max(0, 数.行们.length - 1));
+      const 单号列 = 单号列名 ? 数.列头.findIndex((h) => h.文 === 单号列名) : -1;
+      const 单号格 = 单号列 >= 0 ? 数.行们[选中] : null;
+      const 单号 = 单号列 >= 0 && 单号格 ? String((单号格.文 !== undefined ? 单号格.文 : 单号格[单号列]) ?? "").trim() : "";
+      const 项编号 = 数.编号 !== undefined ? 数.编号 : 配置.单据编号;
+      const 当前条 = 单号 && 项编号 !== undefined ? 单据备注.取(项编号, 单号) : null;
+      const 看 = app.单据看 && app.单据看.单号 === 单号 ? app.单据看 : null;
+      let 面板们 = [];
+      if (看 && 当前条) {
+        const 全部 = 备注面板行(当前条, 单号, app.columns);
+        const 高 = 面板高(app, 全部.length);
+        const 最上 = Math.max(0, 全部.length - 高);
+        const 起 = Math.max(0, Math.min(看.滚 || 0, 最上));
+        面板们 = 全部.slice(起, 起 + 高);
+      }
+      const 单据行 = 单号列 >= 0 && 数.行们.length ? 1 : 0;
+      const 提示行 = app.明细提示 ? 1 : 0;
+
       // 表头 + 尾部都占高度，可视行数按实际行算，不然底部“为什么空”会被裁掉。
       const 头行数 = 行.length;
-      const 尾行数 = 2 + (数.说明 ? 1 : 0);
-      const 可视 = Math.max(3, app.contentHeight - 头行数 - 尾行数);
-      const 选中 = Math.min(app.选中 || 0, Math.max(0, 数.行们.length - 1));
+      const 尾行数 = 2 + (数.说明 ? 1 : 0) + 面板们.length + 单据行 + 提示行;
+      let 可视 = Math.max(3, app.contentHeight - 头行数 - 尾行数);
+      // 页码行本身也占一行：只行了才留，不够就再让一行（不然最后一行提示被截掉）
+      if (数.行们.length > 可视) 可视 = Math.max(3, 可视 - 1);
       let 起 = 0;
       if (数.行们.length > 可视) {
         起 = Math.max(0, Math.min(选中 - Math.floor(可视 / 2), 数.行们.length - 可视));
@@ -116,14 +190,89 @@ function 造明细页(配置) {
       }
       行.push("  " + 横线(列宽们, 线.下左, 线.下中, 线.下右));
       if (数.说明) 行.push("  " + 着色(数.说明, "brightYellow"));
+      for (const 面板行 of 面板们) 行.push(面板行);
       if (数.行们.length > 可视) 行.push("  " + 着色(`第 ${起 + 1}~${Math.min(数.行们.length, 起 + 可视)} 行 / 共 ${数.行们.length} 行`, "white"));
-      行.push("  " + 着色("↑↓ 选行　PgUp/PgDn 翻页　r 重读　Esc/q 返回", "white"));
+      if (单据行) {
+        if (!单号) {
+          行.push("  " + 着色("这一行没有单号，写不了单据备注", "brightYellow"));
+        } else {
+          const 备注语 = 当前条
+            ? 着色(`✎ 有备注（${当前条.状态 || "开"} ${当前条.写于 || ""}）`, 当前条.状态 === "已关" ? 状态色.完成 : 状态色.待办)
+            : 着色("没有备注", "white");
+          行.push("  " + 着色(`选中 ${单号}：`, "brightWhite") + 备注语 + 着色("　v 看往来　n 写备注", "white"));
+        }
+      }
+      if (app.明细提示) 行.push("  " + 着色(截断(String(app.明细提示), Math.max(20, app.columns - 4)), /失败|没存上|写不了|错/.test(String(app.明细提示)) ? 状态色.失败 : 状态色.完成));
+      行.push("  " + 着色(`↑↓ 选行　PgUp/PgDn 翻页　r 重读${单号列 >= 0 ? "　n 写单据备注　v 看往来" : ""}　Esc/q 返回`, "white"));
       return 行;
     },
     handleKey(键, app) {
       const 数 = 取数据();
       const 总 = 数 && 数.行们 ? 数.行们.length : 0;
       const 步 = Math.max(3, app.contentHeight - 7);
+
+      // 单据备注面板打开时，按键归面板：↑↓ 翻看往来，Esc/v 收起；不穿透到行选择
+      if (app.单据看) {
+        if (键 === "escape" || 键 === "v" || 键 === "enter" || 键 === "q") {
+          app.单据看 = null;
+          app.requestRender();
+          return true;
+        }
+        const 面板步 = 键 === "pagedown" ? 5 : 键 === "pageup" ? -5 : 键 === "down" ? 1 : 键 === "up" ? -1 : 0;
+        if (面板步) {
+          const 条 = 单据备注.取(app.单据看.编号, app.单据看.单号);
+          const 全部行 = 条 ? 备注面板行(条, app.单据看.单号, app.columns).length : 0;
+          const 高 = 面板高(app, 全部行);
+          const 最上 = Math.max(0, 全部行 - 高);
+          app.单据看.滚 = Math.max(0, Math.min(最上, (app.单据看.滚 || 0) + 面板步));
+          app.requestRender();
+          return true;
+        }
+        return true;
+      }
+
+      // 单据备注：n 写（起记事本，中文稳）、v 看往来（issue #902(b)）
+      if ((键 === "n" || 键 === "v") && !单号列名) {
+        // 没配单号列的项不能装作没看见按键（老板最恨「按了没反应」）
+        app.明细提示 = "这一项没有单号列，写不了单据备注；要写整项备注请回清单按 n";
+        app.requestRender();
+        return true;
+      }
+      if ((键 === "n" || 键 === "v") && 单号列名) {
+        const 列 = 数 && 数.列头 ? 数.列头.findIndex((h) => h.文 === 单号列名) : -1;
+        const 选中 = Math.min(app.选中 || 0, Math.max(0, 总 - 1));
+        const 格 = 列 >= 0 ? 数.行们[选中] : null;
+        const 单号 = 列 >= 0 && 格 ? String((格.文 !== undefined ? 格.文 : 格[列]) ?? "").trim() : "";
+        const 项编号 = 数 && 数.编号 !== undefined ? 数.编号 : 配置.单据编号;
+        if (!单号 || 项编号 === undefined) {
+          app.明细提示 = "这一行没有单号，写不了单据备注";
+          app.requestRender();
+          return true;
+        }
+        if (键 === "v") {
+          const 条 = 单据备注.取(项编号, 单号);
+          if (!条) {
+            app.明细提示 = `单号 ${单号} 还没有备注（按 n 写一条）`;
+          } else {
+            app.单据看 = { 编号: 项编号, 单号, 滚: 0 };
+            app.明细提示 = "";
+          }
+          app.requestRender();
+          return true;
+        }
+        const 原 = 单据备注.取(项编号, 单号);
+        app.明细提示 = `正在写 ${单号} 的备注…（记事本关掉就存上）`;
+        app.requestRender();
+        记事本写({
+          项编号,
+          项名: 标题,
+          单号,
+          原文本: (原 && 原.文本) || "",
+          完成: (正文, 码, 错) => 存单据备注(app, 项编号, 单号, 正文, 错),
+        });
+        return true;
+      }
+
       if (键 === "up" || 键 === "down") {
         const 下 = (app.选中 || 0) + (键 === "down" ? 1 : -1);
         app.选中 = Math.max(0, Math.min(Math.max(0, 总 - 1), 下));

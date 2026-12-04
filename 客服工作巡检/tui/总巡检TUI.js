@@ -21,7 +21,7 @@ const { 取进度, 清缓存, 清一项缓存, 记一项缓存 } = require("./�
 const 要我做 = require("./要我做");
 const 手工完成 = require("./手工完成");
 const 备注 = require("./备注");
-const { 取详情, 有编号: 有详情 } = require("./项详情");
+const { 取详情, 有编号: 有详情, 来源表: 详情来源表 } = require("./项详情");
 const 重跑 = require("./重跑");
 const { 状态色: 色板, 状态符: 符 } = require("./颜色");
 
@@ -385,6 +385,9 @@ function 取明细页(app, 详情) {
       键,
       造明细页({
         标题: 详情.标题,
+        // 有单号列的项才能按单写备注（#902(b)）；目前只有交接跟进表登记了单号列
+        单号列: (详情来源表[String(详情.编号)] || {}).单号列,
+        单据编号: 详情.编号,
         // 动态取 app.详情：详情页按 r/总览按 R 重读后，页面拿到的是新数据，不是打开时那份快照
         取数据: () => app.详情 || 详情,
         群通知: 群通知表[Number(详情.编号)]
@@ -697,6 +700,13 @@ function 造清单页() {
       //   issue #902(c)：原来这里另写一套「改 详情滚动」，渲染却读 选中，两边对不上→上下键没反应。
       //   能在详情页按到的键到此为止，不往下漏（免得误开窗、误改清单选中）。
       if (app.详情) {
+        const 页 = 取明细页(app, app.详情);
+        // 单据备注面板开着：Esc 先收面板，再按才退详情（issue #902(b)）
+        if (app.单据看 && (键 === "escape" || 键 === "left" || 键 === "backspace" || 键 === "q")) {
+          页.handleKey("escape", app);
+          app.requestRender();
+          return true;
+        }
         if (键 === "escape" || 键 === "left" || 键 === "backspace" || 键 === "q") {
           出详情(app);
           app.requestRender();
@@ -711,7 +721,6 @@ function 造清单页() {
           app.requestRender();
           return true;
         }
-        const 页 = 取明细页(app, app.详情);
         if (页.handleKey(键, app)) {
           app.requestRender();
           return true;
