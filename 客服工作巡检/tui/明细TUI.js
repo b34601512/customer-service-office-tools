@@ -17,6 +17,7 @@ const { 造弹窗, 叠加弹窗 } = require("./弹窗");
 const 写弹窗 = require("./写弹窗");
 const 粘贴 = require("./粘贴");
 const 独立小窗 = require("./独立小窗");
+const { 单行 } = require("./文本");
 const 单据备注 = require("./单据备注");
 const { 状态色 } = require("./颜色");
 
@@ -71,7 +72,7 @@ function 备注面板行(条, 单号, 宽) {
   const 行们 = [];
   行们.push("  " + 着色(`── 单据备注 · ${单号} ──`, "brightCyan"));
   行们.push("  " + 着色(`状态 ${条.状态 || "开"}　写于 ${条.写于 || ""}`, 色));
-  行们.push("  " + 着色("我写的：", "brightYellow") + 着色(截断(String(条.文本 || ""), Math.max(8, 宽 - 14)), "brightWhite"));
+  行们.push("  " + 着色("我写的：", "brightYellow") + 着色(截断(单行(条.文本 || ""), Math.max(8, 宽 - 14)), "brightWhite"));
   const 对话 = Array.isArray(条.对话) ? 条.对话 : [];
   if (对话.length) {
     行们.push("  " + 着色("往来：", "brightCyan"));
@@ -79,7 +80,7 @@ function 备注面板行(条, 单号, 宽) {
       行们.push(
         "    " +
           着色(`${句.谁 || ""} ${句.时 || ""}：`, 句.谁 === "木婉清" ? 状态色.完成 : 状态色.待办) +
-          着色(截断(String(句.文本 || ""), Math.max(8, 宽 - 20)), "brightWhite"),
+          着色(截断(单行(句.文本 || ""), Math.max(8, 宽 - 20)), "brightWhite"),
       );
     }
   } else {
@@ -267,8 +268,13 @@ function 造明细页(配置) {
       }
       if (app.明细提示) 行.push("  " + 着色(截断(String(app.明细提示), Math.max(20, app.columns - 4)), /失败|没存上|写不了|错/.test(String(app.明细提示)) ? 状态色.失败 : 状态色.完成));
       行.push("  " + 着色(`↑↓ 选行　PgUp/PgDn 翻页　r 重读${单号列 >= 0 ? "　n 写单据备注　v 看往来" : ""}　Esc/q 返回`, "white"));
-      // 写单据备注弹窗：盖在本页内容上（#911，跟总看板同一套引擎）
-      return app.单据写 ? 叠加弹窗(行, 画单据写(app), app.columns) : 行;
+      // 写单据备注弹窗：盖在本页内容上（#911，跟总看板同一套引擎）。
+      //   先按内容区高度补空行再叠加，弹窗才在屏幕中间，不会因为本页行数少而贴在顶上。
+      if (!app.单据写) return 行;
+      const 底 = 行.slice();
+      const 高 = Math.max(底.length, Number(app.contentHeight) || 0);
+      while (底.length < 高) 底.push("");
+      return 叠加弹窗(底, 画单据写(app), app.columns);
     },
     handleKey(键, app) {
       const 数 = 取数据();

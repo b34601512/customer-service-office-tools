@@ -35,7 +35,7 @@ const 假详情 = {
   来源注: "",
 };
 
-function 造应用(记事本写) {
+function 造应用() {
   const app = {
     选中: 0,
     提示: "",
@@ -49,9 +49,13 @@ function 造应用(记事本写) {
   const 页 = 造明细页({
     标题: 假详情.标题,
     取数据: () => 假详情,
-    记事本写,
   });
   return { app, 页 };
+}
+
+/** 逐字敲进写备注弹窗（#911：弹窗内直接编辑，不再起外部编辑器） */
+function 敲(app, 页, 文本) {
+  for (const 字 of 文本) 页.handleKey(字, app);
 }
 
 test("#906 单号列按候选名识别：订单号/平台订单号/订单编号/订单ID 都认，大小写空格全角括号容错", () => {
@@ -105,17 +109,15 @@ test("#906 改单表认「平台订单号」、补差表认「订单号」：备
   for (const 例 of 例们) {
     const 数 = { 编号: 例.编号, 标题: 例.标题, 列头: 例.列头, 行们: 例.行们, 说明: "" };
     const app = { 选中: 0, columns: 130, contentHeight: 30, requestRender() {} };
-    let 写了哪个 = "";
     const 页 = 造明细页({
       标题: 例.标题,
       取数据: () => 数,
-      记事本写: (选项) => {
-        写了哪个 = 选项.单号;
-        选项.完成(`#906 自检 ${例.标题}`, 0, null);
-      },
     });
     页.handleKey("n", app);
-    assert.equal(写了哪个, 例.单号, `${例.标题} 没认出单号列`);
+    assert.ok(app.单据写, `${例.标题} 按 n 没打开写弹窗`);
+    assert.equal(app.单据写.名, 例.单号, `${例.标题} 没认出单号列`);
+    for (const 字 of `#906 自检 ${例.标题}`) 页.handleKey(字, app);
+    页.handleKey("enter", app);
     assert.ok(单据备注.取(例.编号, 例.单号), `${例.标题} 的备注没按识别到的单号落盘`);
   }
   // 改单表不能用「新单号」当备注键（那是补发的快递号，不是这一行的平台订单号）
@@ -152,11 +154,6 @@ test("#902(b) 设/取/追加对话：迷你 issue 的状态会跟着往来变", 
   assert.equal(单据备注.取(6, "ORDER-A", 日), null);
 });
 
-test("#902(b) 记事本抬头只丢 # 说明行，正文原样（中文/空行都保留）", () => {
-  const 全文 = 单据备注.提示抬头("交接表", 6, "ORDER-A") + "第一行\n\n第三行  ？\n";
-  assert.equal(单据备注.去抬头(全文), "第一行\n\n第三行  ？");
-});
-
 test("#902(b) 明细页按 v：弹面板显示状态、我写的、往来", () => {
   const 日 = 单据备注.今天();
   单据备注.设(6, "ORDER-A", "这单退回了没？", 日);
@@ -185,14 +182,13 @@ test("#902(b) 明细页按 v：这单没备注要说清楚，不弹空面板", (
 });
 
 test("#902(b) 明细页按 n：写完立刻能 v 到（存的是这一行的单号）", () => {
-  const { app, 页 } = 造应用((选项) => {
-    // 假记事本：模拟老板写完关窗
-    assert.equal(选项.单号, "ORDER-B");
-    选项.完成("老板在记事本里写的中文备注\n第二行", 0, null);
-    return null;
-  });
+  const { app, 页 } = 造应用();
   app.选中 = 1;
   页.handleKey("n", app);
+  assert.ok(app.单据写, "n 没打开内联写弹窗");
+  敲(app, 页, "老板写的中文备注");
+  页.handleKey("enter", app);
+  assert.equal(app.单据写, null, "Enter 后弹窗没关");
   assert.equal(app.明细提示.startsWith("备注已存"), true, `n 写完提示不对：${app.明细提示}`);
 
   const 条 = 单据备注.取(6, "ORDER-B");
@@ -203,30 +199,32 @@ test("#902(b) 明细页按 n：写完立刻能 v 到（存的是这一行的单�
   // 再按 v 应该直接看到这条
   页.handleKey("v", app);
   assert.ok(app.单据看, "刚写完的备注 v 不到");
-  assert.match(去色(页.render(app).join("\n")), /老板在记事本里写的中文备注/);
+  assert.match(去色(页.render(app).join("\n")), /老板写的中文备注/);
 });
 
 test("#902(b) 明细页按 n：空正文＝删掉这条，不留下空备注", () => {
-  const { app, 页 } = 造应用((选项) => {
-    选项.完成("   ", 0, null);
-    return null;
-  });
+  const 日 = 单据备注.今天();
+  单据备注.设(6, "ORDER-A", "旧备注", 日);
+  const { app, 页 } = 造应用();
   app.选中 = 0;
   页.handleKey("n", app);
+  // 弹窗带着原文打开：全删空再 Enter ＝ 删掉这条
+  assert.equal(app.单据写.缓冲, "旧备注");
+  for (let i = 0; i < 3; i += 1) 页.handleKey("backspace", app);
+  页.handleKey("enter", app);
   assert.equal(单据备注.取(6, "ORDER-A"), null, "空正文没删掉备注");
   assert.match(String(app.明细提示), /已清空/);
 });
 
 test("#902(b) 明细页按 n：没有单号的行不许写（防一条备注串到所有空行）", () => {
-  const { app, 页 } = 造应用(() => {
-    throw new Error("没有单号却弹了记事本");
-  });
+  const { app, 页 } = 造应用();
   const 原 = 假详情.行们;
   假详情.行们 = [["2340", "天猫2店", "", "确认货物是否退回"]];
   try {
     app.选中 = 0;
     页.handleKey("n", app);
     assert.match(String(app.明细提示), /没有单号/);
+    assert.equal(app.单据写, null, "没有单号却打开了写备注弹窗");
     assert.equal(app.单据看, null);
   } finally {
     假详情.行们 = 原;

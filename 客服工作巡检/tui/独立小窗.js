@@ -15,6 +15,8 @@ function 起(参数们) {
     stdio: "ignore",
     windowsHide: false,
   });
+  // 起窗失败只影响这一条后路，不能把看板一起带走（spawn 的错误是异步抛的，try/catch 接不到）
+  子.on("error", () => {});
   子.unref();
   return 子;
 }

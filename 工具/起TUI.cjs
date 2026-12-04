@@ -37,13 +37,16 @@ function 找进程(特征, 进程名) {
   // 而子代理（node.exe）任务正文里写了「python.exe cli.py」，被命令行 like 一口吞下，
   // `--看` 就报「5号 在跑 pid=51436」——实际一个 python 都没有，收尾会把窗口漏起。
   // 认窗口必须「进程名 + 命令行」两样都对；进程名可从配置写，不写就维持旧行为。
+  // 2026-12-04 18:5x 又撞一次：派给子代理的任务书正文里写了 `tui/总巡检TUI.js`，
+  // 子代理自己的 pi 进程命令行就带着这串 → 「总看板在跑 pid=65192」是假的，真 TUI 已被杀。
+  // 所以排除「代理类进程」：命令行带 pi-coding-agent 或 --print 的一律不算窗口进程。
   const 名条件 = 进程名
     ? ` -and $_.Name -eq '${进程名}'`
     : "";
   const ps = 跑("powershell.exe", [
     "-NoProfile",
     "-Command",
-    `[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${特征}*'${名条件} -and $_.Name -notlike 'bash*' -and $_.Name -notlike 'powershell*' -and $_.Name -notlike 'cmd.exe' } | Select-Object ProcessId,Name`,
+    `[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${特征}*'${名条件} -and $_.Name -notlike 'bash*' -and $_.Name -notlike 'powershell*' -and $_.Name -notlike 'cmd.exe' -and $_.CommandLine -notlike '*pi-coding-agent*' -and $_.CommandLine -notlike '*--print*' } | Select-Object ProcessId,Name`,
   ]);
   const 行 = (ps.stdout || "").split("\n").map((x) => x.trim()).filter((x) => /^\d/.test(x));
   return 行.map((x) => {
