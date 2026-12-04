@@ -92,7 +92,31 @@ function 今天() {
   return { 紧凑: 年 + 月 + 日, 横线: 年 + '-' + 月 + '-' + 日 };
 }
 
-/** 取目录里最新的、文件名带今天日期的 json；没有今天的就返回 null（不拿昨天的冒充今天） */
+/** 取目录里最新的、文件名带今天日期的 json；离线/测试数据一律跳过。
+ *  返回 null＝今天一份匹配文件都没有；仅离线=true＝有文件但全是离线/测试数据。
+ *  为什么要跳过：#898 的根因就是「离线测试数据」的文件比在线结果新，看板挑了它，
+ *  于是 0 行看起来跟「真没有」一模一样。这里只做看板侧兜底，源头另派。
+ */
+const 离线词 = /离线|测试数据|未读取在线源/;
+
+/** 返回非空字符串＝这份文件是离线/测试数据，不能当在线结果 */
+function 离线原因(文件名, 目录, 数据) {
+  if (String(文件名).includes("离线") || String(目录).includes("离线")) return "文件名/目录含「离线」";
+  if (!数据 || typeof 数据 !== "object") return "";
+  const 通道 = [数据.读表通道, 数据.表, 数据.数据源]
+    .map((x) => {
+      if (x === null || x === undefined) return "";
+      if (typeof x === "string") return x;
+      try {
+        return JSON.stringify(x);
+      } catch {
+        return String(x);
+      }
+    })
+    .join(" ");
+  return 离线词.test(通道) ? `数据自称离线/测试：${通道.replace(/\s+/g, " ").slice(0, 120)}` : "";
+}
+
 function 今日json(目录, 前缀) {
   let 名们;
   try {
@@ -102,11 +126,31 @@ function 今日json(目录, 前缀) {
   }
   const 今 = 今天();
   // 两种文件名都认：未审核-20261202-090849.json 与 售后问题待跟进-未完结-2026-12-02T01-24-50.json
-  const 命中 = 名们.filter((n) => 前缀.test(n) && (n.includes(今.紧凑) || n.includes(今.横线))).sort();
+  const 命中 = 名们
+    .filter((n) => 前缀.test(n) && (n.includes(今.紧凑) || n.includes(今.横线)))
+    .sort()
+    .reverse(); // 新→旧
   if (!命中.length) return null;
-  const 路径 = path.join(目录, 命中[命中.length - 1]);
-  const 原文 = fs.readFileSync(路径, "utf8");
-  return { 路径, 文件: 命中[命中.length - 1], 数据: JSON.parse(原文), 修改时间: fs.statSync(路径).mtime };
+
+  const 跳过们 = [];
+  for (const 名 of 命中) {
+    const 路径 = path.join(目录, 名);
+    let 数据;
+    try {
+      数据 = JSON.parse(fs.readFileSync(路径, "utf8"));
+    } catch (错) {
+      跳过们.push({ 文件: 名, 原因: `读不了：${错.message}` });
+      continue;
+    }
+    const 原因 = 离线原因(名, 目录, 数据);
+    if (原因) {
+      跳过们.push({ 文件: 名, 原因 });
+      continue;
+    }
+    return { 路径, 文件: 名, 数据, 修改时间: fs.statSync(路径).mtime, 跳过们 };
+  }
+  // 有今天的文件，但全被跳过：只剩离线测试数据
+  return { 仅离线: true, 文件: null, 数据: null, 跳过们 };
 }
 
 function 有编号(编号) {
@@ -163,7 +207,7 @@ function 项3分段(数据, 提示们) {
   }
   const 全 = 数据.全部未审核;
   if (!Array.isArray(全)) {
-    提示们.push("这份结果是旧版脚本，没有全量镜像——不能把 0 条当成「真没有」。请重跑 ERP 检查脚本。");
+    提示们.push("这份结果是旧版脚本，没有全量镜像——空列表不代表真没有。请重跑 ERP 检查脚本。");
     return { 段们, 计数文: `待处理 ${待 ? 待.length : "—"} 条 · 全量 —（旧版脚本，没有全量镜像）` };
   }
   const 统计 = 数据.统计 || {};
@@ -192,7 +236,7 @@ function 项4分段(数据, 提示们) {
   }
   const 未 = 数据.未付款;
   if (!Array.isArray(未)) {
-    提示们.push("金山脚本还是旧版，拿不到未付款——不能把 0 条当成「真没有」。请让 24 号把新版 AirScript 粘回文档后重跑。");
+    提示们.push("金山脚本还是旧版，拿不到未付款——空列表不代表真没有。请让 24 号把新版 AirScript 粘回文档后重跑。");
     return { 段们, 计数文: `待处理 ${待 ? 待.length : "—"} 条 · 未付款 —（金山脚本还是旧版）` };
   }
   // 超7天排前面；同组按已过天数从大到小（越久越先看）。
@@ -231,6 +275,25 @@ function 取详情(编号) {
       说明: `今天（${今天().紧凑}）还没生成 ${path.basename(源.目录)} 的结果文件——该项今天可能还没跑。`,
       来源注: "",
       来源警告: false,
+      只有离线: false,
+    };
+  }
+  if (文.仅离线) {
+    const 名们 = (文.跳过们 || []).map((x) => x.文件).join("、");
+    return {
+      编号,
+      标题: 源.名,
+      文件: "",
+      时间: null,
+      列头: [],
+      列宽: [],
+      行们: [],
+      说明: `本轮只有离线测试数据，真实数据要重跑在线读表（已跳过 ${(文.跳过们 || []).length} 份：${名们}）。`,
+      来源注: "",
+      来源警告: true,
+      只有离线: true,
+      跳过们: 文.跳过们 || [],
+      计数文: "无在线结果",
     };
   }
   const 有列表键 = Object.prototype.hasOwnProperty.call(文.数据, 源.列表键);
@@ -264,6 +327,7 @@ function 取详情(编号) {
       来源注: 注,
       来源警告: false,
       只有离线: false,
+      跳过们,
     };
   }
 
@@ -285,7 +349,8 @@ function 取详情(编号) {
     来源注: 注,
     来源警告: 是离线测试(文.数据),
     只有离线: false,
+    跳过们,
   };
 }
 
-module.exports = { 取详情, 有编号, 来源表, 来源注, 是离线测试, 行值, 显示行值 };
+module.exports = { 取详情, 有编号, 来源表, 来源注, 是离线测试, 离线原因, 行值, 显示行值 };
