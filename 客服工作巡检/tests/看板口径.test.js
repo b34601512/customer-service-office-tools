@@ -114,3 +114,34 @@ test("#901 发票待办 1 时总览待办列显示 1，不许显示 ✔", () => 
   assert.equal(格.文, "1", `待办 1 条却显示 ${格.文}`);
   assert.notEqual(格.文, "✔");
 });
+
+// ── #903：状态三态要一眼分开，完成用绿色 ───────────────────────────────
+test("#903 三态拉开：完成亮绿●、未做灰○、失败亮红✕", () => {
+  const TUI = require("../tui/总巡检TUI");
+  const { 状态色, 状态符 } = require("../tui/颜色");
+
+  const 完成 = TUI.状态格({ 完: true });
+  assert.equal(完成.文, 状态符.完成, "完成不是圆点");
+  assert.equal(完成.色, 状态色.完成, "完成不是绿色");
+
+  const 未做 = TUI.状态格({ 完: false });
+  assert.equal(未做.文, 状态符.未做, "未做不是空心圆");
+  assert.equal(未做.色, 状态色.未做, "未做不是灰色");
+
+  const 失败 = TUI.待办格({ 完: true, 备注短: "拦截失败" }, null, "拦截失败");
+  assert.equal(失败.文, 状态符.失败, "失败不是叉");
+  assert.equal(失败.色, 状态色.失败, "失败不是红色");
+
+  assert.notEqual(状态色.完成, 状态色.未做, "完成和未做颜色不能一样");
+  assert.notEqual(状态色.未做, 状态色.失败, "未做和失败颜色不能一样");
+});
+
+test("#903 状态色只在 颜色.js 一处定义，页面不再硬编码 ✔/☐/✘", () => {
+  const fs = require("node:fs");
+  const path = require("node:path");
+  const 源 = fs.readFileSync(path.join(__dirname, "../tui/总巡检TUI.js"), "utf8");
+  assert.match(源, /require\("\.\/颜色"\)/, "页面没接颜色真源");
+  assert.doesNotMatch(源, /文: "✔"/, "还在用会被字体染紫的 ✔");
+  assert.doesNotMatch(源, /文: "☐"/, "还在用 ☐");
+  assert.doesNotMatch(源, /文: "✘"/, "还在用 ✘");
+});
