@@ -335,7 +335,12 @@ function 待办格(项, 进度, 文) {
   //   于是手工标记永远进不了这个分支，落到下面的「待处理 N」——他标完永远看还是 1。
   //   现在：人标了完成，就无条件优先于程序扫出来的旧账（只认手工，程序自己跑完照实显示）。
   if (项.手工) return { 文: "✔", 对齐: "center", 色: "brightYellow" };
-  const 条 = 实况.match(/待处理\s*(\d+)/);
+  // issue #901：进度里有结构化的待办数（发票复用验收页同一套判据）就先用它，
+  //   不再靠从「说明」里正则抠数字。没有结构化数的项仍走下面的文字解析。
+  if (进度 && Number.isFinite(进度.待办数) && 进度.待办数 > 0) {
+    return { 文: String(进度.待办数), 对齐: "center", 色: "brightYellow" };
+  }
+  const 条 = 实况.match(/(?:待处理|待办)\s*(\d+)/);
   if (条 && Number(条[1]) > 0) return { 文: String(Number(条[1])), 对齐: "center", 色: "brightYellow" };
   if (/拦住|失败|没认出来|异常|不一致/.test(实况)) return { 文: "✘", 对齐: "center", 色: "brightRed" };
   if (项.完) return { 文: "✔", 对齐: "center", 色: "brightGreen" };
@@ -836,4 +841,4 @@ function 主程序() {
 
 if (require.main === module) 主程序();
 
-module.exports = { 造清单页, 主程序, 起一个, 算列宽, 项按键 };
+module.exports = { 造清单页, 主程序, 起一个, 算列宽, 项按键, 待办格, 状态格 };

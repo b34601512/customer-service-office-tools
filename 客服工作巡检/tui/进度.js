@@ -10,7 +10,7 @@ const { execFile } = require("node:child_process");
 // ── 1号（15）：TUI 在跑 1 格 + 后台在跑 1 格 = 2 格
 let 一号缓存 = null;
 function 进度_1号() {
-  if (!一号缓存) return { 分子: null, 分母: 2, 文: "查…", 说明: "正在查 1号 TUI/后台" };
+  if (!一号缓存) return { 分子: null, 分母: 2, 文: "查询中", 说明: "正在查 1号 TUI/后台" };
   return 一号缓存;
 }
 
@@ -32,11 +32,84 @@ function 刷新_1号(回调) {
   });
 }
 
-// ── 9号（2）：老板定 12-01/12-02 月初不出报表，12-03 恢复
+// ── 9号（2）：停更口径唯一真源在 检测.js 的 九号停更原因()
 function 进度_9号() {
-  const 日 = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });
-  if (/-(01|02)$/.test(日)) return { 分子: null, 分母: null, 文: "N/A", 说明: "月初不出（12-03 恢复）" };
-  return null;
+  const 日 = 今天();
+  const 停 = require("./检测").九号停更原因(日);
+  if (停) return { 分子: null, 分母: null, 文: "N/A", 说明: 停 };
+  const 报表 = "D:/硅基公司/员工/03.巡检员·霍青桐/专项/9.客服数据自动更新/outputs/报表";
+  const 今日图 = path.join(报表, 日.replace(/-/g, ""));
+  if (!fs.existsSync(今日图)) return null;
+  const 图数 = fs.readdirSync(今日图).filter((f) => f.endsWith(".png")).length;
+  const 期路径 = 最新文件(path.join(报表, "快照"), /^期-\d{4}-\d{2}-\d{2}_\d{4}-\d{2}-\d{2}\.json$/);
+  const 期 = 期路径 ? path.basename(期路径).match(/^期-(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})\.json$/) : null;
+  const 区间 = 期 ? `${期[1]}~${期[2]}` : "区间未读";
+  return { 分子: 图数, 分母: 3, 文: `${图数}/3 图`, 说明: `区间 ${区间}` };
+}
+
+// ── 5号（1）：今天/昨天排队呼损条数（读 query_queue_loss.py 的报告）
+function 进度_5号() {
+  const 目 = "D:/硅基公司/员工/03.巡检员·霍青桐/专项/5.电话漏接分析/电话漏接分析后台/runtime";
+  const 词 = path.join(目, `queue_loss_report_${今天().replace(/-/g, "")}.txt`);
+  if (!fs.existsSync(词)) return null;
+  const 文 = fs.readFileSync(词, "utf8");
+  const m = 文.match(/窗口内呼损合计：(\d+) 条｜排队阶段：(\d+) 条/);
+  if (!m) return null;
+  return { 分子: Number(m[2]), 分母: null, 文: `排队呼损 ${m[2]} 条`, 说明: `窗口内共 ${m[1]} 条，排队阶段 ${m[2]} 条` };
+}
+
+// ── ERP（3）/ 补差（4）/ 改单（5）：读各自今天的结果 json 里的计数
+function 进度_ERP() {
+  const j = 今日json("D:/硅基公司/员工/03.巡检员·霍青桐/专项/ERP未审核检查/runtime", /^未审核-/);
+  if (!j) return null;
+  const 多 = Array.isArray(j.待处理) ? j.待处理.length : null;
+  return 多 === null ? null : { 分子: null, 分母: null, 文: `待处理 ${多} 条`, 说明: `列表 ${j.列表总数 ?? "?"} 行、电商 ${j.电商行数 ?? "?"} 行` };
+}
+
+function 进度_补差() {
+  const j = 今日json("D:/硅基公司/员工/03.巡检员·霍青桐/专项/补差表检查/runtime", /^补差表-/);
+  if (!j || j.待处理数 === undefined) return null;
+  return { 分子: null, 分母: null, 文: `待处理 ${j.待处理数} 条`, 说明: `扫 ${j.扫描行数 ?? "?"} 行，超 ${j.阈值天数 ?? "?"} 天未付款` };
+}
+
+function 进度_改单() {
+  const j = 今日json("D:/硅基公司/员工/03.巡检员·霍青桐/专项/改单表检查/runtime", /^改单表-/);
+  if (!j || j.待处理数 === undefined) return null;
+  return { 分子: null, 分母: null, 文: `H 空 ${j.待处理数} 条`, 说明: `数据行 ${j.数据行 ?? "?"}，待同步平台单号` };
+}
+
+// ── 交接表（6）：先看今天能不能核（京东仓数据不是今天就不出名单），能核就报分类数
+function 进度_交接表() {
+  const 导入 = "D:/硅基公司/员工/06.电商店铺后台专员·骆冰/专项/30.检查交接跟进表/runtime/state/京东仓退货数据-导入状态.json";
+  const 日 = 今天();
+  try {
+    const j = JSON.parse(fs.readFileSync(导入, "utf8"));
+    const 仓日 = String(j.csv || "").match(/(\d{8})/);
+    const 是今天 = 仓日 && 仓日[1] === 日.replace(/-/g, "");
+    if (!是今天) return { 分子: null, 分母: null, 文: "等今日京东仓", 说明: `金山京东仓退货数据停在 ${仓日 ? 仓日[1].slice(0, 4) + "-" + 仓日[1].slice(4, 6) + "-" + 仓日[1].slice(6) : "?"}，不是今天，按规矩不拿旧数据出名单` };
+  } catch {
+    return null;
+  }
+  const j = 今日json("D:/硅基公司/员工/03.巡检员·霍青桐/专项/金山文档交接跟进表检查/runtime", /^交接表-核对-/);
+  if (!j) return null;
+  const 数 = (名) => (Array.isArray(j[名]) ? j[名].length : null);
+  return { 分子: null, 分母: null, 文: `未退回 ${数("真未退回") ?? "?"} 条`, 说明: `能勾 ${数("能勾") ?? "?"}、非主单 ${数("非主单") ?? "?"}、未核 ${数("未核") ?? "?"}` };
+}
+
+// 今天日期：与巡检单一致用本机时区
+function 今天() {
+  return new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" });
+}
+
+// 目录里符合正则、且改过名里带今天日期的 json（文件名里日期段 …—YYYYMMDD—…）
+function 今日json(目录, 前缀) {
+  const p = 最新文件(目录, new RegExp(前缀.source + ".*" + 今天().replace(/-/g, "") + ".*\\.json$"));
+  if (!p) return null;
+  try {
+    return JSON.parse(fs.readFileSync(p, "utf8"));
+  } catch {
+    return null;
+  }
 }
 
 // ── 22号（13）：14 店内已读数 + 漏几条 + 待商家动作几单
@@ -58,8 +131,47 @@ function 进度_22号() {
   }
 }
 
-// 只挂口径已对齐的项；5号/交接表/发票口径没对齐前不硬挂
-const 适配表 = { 15: 进度_1号, 2: 进度_9号, 13: 进度_22号 };
+// ── 12（8）：发票。待办数唯一真源＝发票验收页那套判据（登记总览数据.构建登记验收视图）。
+// issue #901：明细页「待办 1」、总览却因 12 号没接进度而退回 ✔。这里不许另算一套，
+//   直接复用 05 号验收页的同一批函数：读取待办发票 → 待登记条目 → 核对缓存 → 构建视图。
+function 进度_发票() {
+  try {
+    const 模 = require("D:/硅基公司/员工/05.发票专员·李沅芷/专项/2.发票自动化/tui/登记总览数据");
+    const 待 = 模.读取待办发票();
+    const 条目 = 模.读取待登记条目();
+    const 视图 = 模.构建登记验收视图({ 发票: 待.发票, 待登记条目: 条目, 核对: 模.读取核对缓存() });
+    const 汇 = 视图.汇总;
+    const 拆 = [
+      ["缺字段", 汇.缺字段],
+      ["已冲红", 汇.已冲红],
+      ["待登记", 汇.待登记],
+      ["未核对", 汇.未核对],
+    ]
+      .filter(([, 数]) => 数 > 0)
+      .map(([名, 数]) => `${名} ${数}`)
+      .join("、");
+    const 坏 = [];
+    if (Array.isArray(待.读取失败) && 待.读取失败.length) 坏.push(`${待.读取失败.map((x) => x.平台).join("/")} 订单记录读不到`);
+    if (待.台账读取错误) 坏.push("回传台账读不到");
+    const 核时 = 视图.核对时间 ? new Date(视图.核对时间).toLocaleTimeString("zh-CN", { timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hour12: false }) : "";
+    return {
+      分子: 汇.已登记,
+      分母: 汇.共,
+      文: `待办 ${汇.待办} 条`,
+      待办数: 汇.待办,
+      说明:
+        `共 ${汇.共} 单：已登记 ${汇.已登记}、待办 ${汇.待办}${拆 ? `（${拆}）` : ""}` +
+        (汇.失败 ? `、失败 ${汇.失败}` : "") +
+        (核时 ? `；云端核对 ${核时}` : "；云端还没核对") +
+        (坏.length ? `；⚠ ${坏.join("、")}，数可能少` : ""),
+    };
+  } catch (错) {
+    return { 分子: null, 分母: null, 文: "—", 待办数: null, 说明: `发票数据读不到：${(错 && 错.message) || 错}` };
+  }
+}
+
+// 只挂口径已对齐的项；发票不硬挂
+const 适配表 = { 15: 进度_1号, 1: 进度_5号, 2: 进度_9号, 3: 进度_ERP, 4: 进度_补差, 5: 进度_改单, 6: 进度_交接表, 12: 进度_发票, 13: 进度_22号 };
 const 缓存表 = new Map();
 
 function 取进度(编号) {
@@ -82,4 +194,30 @@ function 清缓存() {
   一号缓存 = null;
 }
 
-module.exports = { 取进度, 刷新_1号, 清缓存 };
+// 目录下最新一个匹配文件（按 mtime），目录/正则不合法就当没有
+function 最新文件(目录, 正则) {
+  let 名们 = [];
+  try {
+    名们 = fs.readdirSync(目录);
+  } catch {
+    return null;
+  }
+  let 最优 = null;
+  let 最优时 = 0;
+  for (const 名 of 名们) {
+    if (!正则.test(名)) continue;
+    let 时 = 0;
+    try {
+      时 = fs.statSync(path.join(目录, 名)).mtimeMs;
+    } catch {
+      continue;
+    }
+    if (时 > 最优时) {
+      最优时 = 时;
+      最优 = path.join(目录, 名);
+    }
+  }
+  return 最优;
+}
+
+module.exports = { 取进度, 刷新_1号, 清缓存, 进度_发票 };
