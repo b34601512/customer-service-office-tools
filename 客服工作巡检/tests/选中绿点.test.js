@@ -1,5 +1,6 @@
-// issue #903 追加（老板 2026-12-04 11:42「选中后是否也可以是绿点呢」）：
-// 总览选中行不能把三态符号染成黑点——完成仍是绿 ●、未做灰 ○、失败红 ✕。
+// issue #903（老板 2026-12-04「背景色不一致啊」）：
+// 选中行只许有一个底色，三态靠符号自己的前景色区分——绿 ●、灰 ○、红 ✕。
+// 上一版按状态给格子铺 bgGreen/bgGray/bgRed，一行被切成三块花底；这组测试锁住“底一致、符号不同色”。
 // 跑：node --test 客服工作巡检/tests/选中绿点.test.js
 const test = require("node:test");
 const assert = require("node:assert");
@@ -12,8 +13,9 @@ const 总看板 = require("../tui/总巡检TUI");
 const { 状态色, 状态符, 选中底 } = require("../tui/颜色");
 
 const 假单元 = (文, 色) => ({ 文, 色 });
+const 底色码 = /\x1b\[(?:4\d|10\d|48;5;\d+)m/g;
 
-test("#903 选中行反色 + 语义色作底：绿点、灰点、红叉都保留自己的颜色", () => {
+test("#903 选中行统一底色：绿点/灰点/红叉只留符号色，整行底色一致", () => {
   const 造 = (符号, 色) =>
     总看板.选中行渲染(
       [6, 6, 20, 6],
@@ -30,18 +32,28 @@ test("#903 选中行反色 + 语义色作底：绿点、灰点、红叉都保留
     ["灰", 灰],
     ["红", 红],
   ]) {
-    assert.match(文, /\x1b\[7m/, `${名}点丢了反色`);
+    // 整行只有一种底色，且每一段都铺到了（含分隔空格/竖线/补白）
+    const 背们 = [...文.matchAll(底色码)].map((m) => m[0]);
+    assert.ok(背们.length > 0, `${名}点没有底色`);
+    assert.equal(new Set(背们).size, 1, `${名}点这一行出现多种底色：${[...new Set(背们)].join("、")}`);
+    assert.equal(背们[0], "\x1b[48;5;17m", `${名}点底色不是唯一的选中底`);
+    // 不再用反色：反色会把符号色翻成背景块，正是上一版“花底”的来源
+    assert.doesNotMatch(文, /\x1b\[7m/, `${名}点还在用反色`);
   }
-  // 反色(7m) + 语义色作底(42/100/41) + 字设亮白(97)
-  assert.match(绿, /\x1b\[7m\x1b\[42m\x1b\[97m/, "绿点没保住绿色（应为反色+绿底）");
-  assert.match(灰, /\x1b\[7m\x1b\[100m\x1b\[97m/, "灰点没保住灰色");
-  assert.match(红, /\x1b\[7m\x1b\[41m\x1b\[97m/, "红叉没保住红色");
-  // 只映射三态：待办黄不在选中底表里，别把黄数字也弄成亮白底上的黄字
-  assert.equal(选中底[状态色.待办], undefined);
-  assert.doesNotMatch(绿, /\x1b\[43m/);
+
+  // 底色一致，但三态符号自己的前景色必须不同：●亮绿 / ○灰 / ✕亮红
+  assert.match(绿, /\x1b\[48;5;17m\x1b\[92m●/, "绿点没保住绿色");
+  assert.match(灰, /\x1b\[48;5;17m\x1b\[90m○/, "灰点没保住灰色");
+  assert.match(红, /\x1b\[48;5;17m\x1b\[91m✕/, "红叉没保住红色");
+  // 上一版的分状态底不许再出现
+  for (const 旧底 of ["\x1b[42m", "\x1b[100m", "\x1b[41m"]) {
+    assert.doesNotMatch(绿, new RegExp(旧底.replace("[", "\\[")), `又出现分状态底 ${旧底}`);
+    assert.doesNotMatch(灰, new RegExp(旧底.replace("[", "\\[")), `又出现分状态底 ${旧底}`);
+    assert.doesNotMatch(红, new RegExp(旧底.replace("[", "\\[")), `又出现分状态底 ${旧底}`);
+  }
 });
 
-test("#903 离屏渲染真帧：选中行同时有反色和绿点（不是只调函数）", () => {
+test("#903 离屏渲染真帧：选中行是一整条同色底，绿点仍是绿的", () => {
   const out = new EventEmitter();
   out.columns = 140;
   out.rows = 45;
@@ -64,20 +76,26 @@ test("#903 离屏渲染真帧：选中行同时有反色和绿点（不是只调
   app.render();
 
   const 全帧 = out.帧.join("");
-  const 选中行 = 全帧.split(/\r?\n/).find((x) => x.includes("\x1b[42m") && x.includes("●"));
-  assert.ok(选中行, "帧里找不到带绿底/绿点的选中行（可能只反色没保住绿）");
-  assert.match(选中行, /\x1b\[7m/, "选中行里没有反色");
-  assert.match(选中行, /\x1b\[42m/, "选中行里没有绿底（绿点会被反色染黑）");
+  const 选中行 = 全帧.split(/\r?\n/).find((x) => x.includes("\x1b[48;5;17m") && x.includes("●"));
+  assert.ok(选中行, "帧里找不到带统一底色的选中行");
+  assert.match(选中行, /\x1b\[48;5;17m/, "选中行没有统一底色");
+  assert.doesNotMatch(选中行, /\x1b\[7m/, "选中行还在用反色");
   assert.match(选中行, /●/, "选中行里没有完成符号 ●");
-  // 保证不是「绿底但没反色」：反色码必须在绿底之前/同一段里
-  assert.match(选中行, /\x1b\[7m[^\n]*\x1b\[42m/, "反色码和绿底没有同时出现在选中行");
+  // 绿点必须是「统一底 + 亮绿前景」，不是绿底块（单元格可能居中，符号前有空格）
+  assert.match(选中行, /\x1b\[48;5;17m\x1b\[92m *●/, "绿点没有保留自己的绿色");
+  // 整行只出现一种底色
+  const 背们 = [...选中行.matchAll(底色码)].map((m) => m[0]);
+  assert.equal(new Set(背们).size, 1, `选中行出现多种底色：${[...new Set(背们)].join("、")}`);
 });
 
-test("#903 三态语义没被改：完成绿●、未做灰○、失败红✕", () => {
+test("#903 三态语义没被改：完成绿●、未做灰○、失败红✕；选中底只此一个", () => {
   assert.equal(状态符.完成, "●");
   assert.equal(状态符.未做, "○");
   assert.equal(状态符.失败, "✕");
-  assert.equal(选中底[状态色.完成], "bgGreen");
-  assert.equal(选中底[状态色.未做], "bgGray");
-  assert.equal(选中底[状态色.失败], "bgRed");
+  assert.equal(状态色.完成, "brightGreen");
+  assert.equal(状态色.未做, "gray");
+  assert.equal(状态色.失败, "brightRed");
+  // 选中底收敛成一个值，不再按状态分三块
+  assert.equal(typeof 选中底, "string");
+  assert.equal(选中底, "bgDark");
 });
