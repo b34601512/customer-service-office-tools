@@ -2,7 +2,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
+  解析参数,
   订单号出现次数,
+  找唯一记录,
   找唯一工单,
   构造更新请求,
   勾完成,
@@ -171,4 +173,55 @@ test('update 返回非 0：立即失败，不重试也不再回读', () => {
   }), /errcode=640027/);
   assert.equal(读次数, 1);
   assert.equal(写次数, 1);
+});
+
+// ── --记录号（#941：派回访待办正文里没有订单号，按 EKF9kn 这类 record_id 勾） ──
+
+test('参数：--记录号 与 --订单号 二选一，两个都给/都不给都拒绝', () => {
+  assert.deepEqual(解析参数(['--记录号', 'EKF9kn']), { 干跑: false, 记录号: 'EKF9kn' });
+  assert.deepEqual(解析参数(['--订单号', 订单号, '--干跑']), { 干跑: true, 订单号 });
+  assert.throws(() => 解析参数([]), /缺少 --订单号 或 --记录号/);
+  assert.throws(() => 解析参数(['--记录号', 'EKF9kn', '--订单号', 订单号]), /只能给一个/);
+});
+
+test('记录号：按 record_id 精确定位，0 条或多条都拒绝', () => {
+  assert.equal(找唯一记录([工单('rec-1', '没有任何单号')], 'rec-1').record_id, 'rec-1');
+  assert.throws(() => 找唯一记录([工单('rec-1', '正文')], 'rec-404'), /匹配到 0 条/);
+  assert.throws(
+    () => 找唯一记录([工单('rec-1', '甲'), 工单('rec-1', '乙')], 'rec-1'),
+    /匹配到 2 条/,
+  );
+});
+
+test('记录号勾完成：正文没有订单号也能更新，且只改是否完成', () => {
+  const 原记录 = 工单('EKF9kn', '[2026-12-02 电话漏接巡检] 回访 13800000001（宝鸡）');
+  let 读次数 = 0;
+  let 调用;
+  const r = 勾完成({ 记录号: 'EKF9kn' }, {
+    列工单: () => {
+      读次数 += 1;
+      return 读次数 === 1
+        ? [原记录]
+        : [{ ...原记录, values: { ...原记录.values, 是否完成: true } }];
+    },
+    读表配置: () => ({ docid: 'doc-test', sheet: 'sheet-test' }),
+    执行: (...args) => { 调用 = args; return '{"errcode":0,"errmsg":"ok"}'; },
+  });
+
+  assert.equal(r.record_id, 'EKF9kn');
+  assert.equal(r.结果, '已勾完成');
+  const 请求 = JSON.parse(调用[1][5]);
+  assert.deepEqual(请求.records, [{ record_id: 'EKF9kn', values: { 是否完成: true } }]);
+});
+
+test('记录号干跑：只定位，不更新', () => {
+  let 写次数 = 0;
+  const r = 勾完成({ 记录号: 'EKF9kn', 干跑: true }, {
+    列工单: () => [工单('EKF9kn', '回访 13800000001', false)],
+    读表配置: () => { throw new Error('干跑不应读配置'); },
+    执行: () => { 写次数 += 1; return '{"errcode":0}'; },
+  });
+  assert.equal(r.record_id, 'EKF9kn');
+  assert.equal(r.当前完成状态, false);
+  assert.equal(写次数, 0);
 });
