@@ -1,15 +1,17 @@
-// issue #900 一键重跑某一项：只跑这一项、异步不卡界面、失败给真实错误 + 完整日志。
+// issue #900 一键重跑某一项：先跑该项登记的只读命令去后台重抓，成功后再重读产物；
+// 只跑这一项、异步不卡界面、失败给真实错误 + 完整日志。
 // 跑：node --test 客服工作巡检/tests/重跑.test.js
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 const { EventEmitter } = require("node:events");
 
 const 项目 = path.join(__dirname, "..");
 const 重跑 = require("../tui/重跑");
+const 重跑命令 = require("../tui/重跑命令");
+const 重跑子进程 = require("../tui/重跑子进程.cjs");
 const 项详情 = require("../tui/项详情");
 
 test("#900 待处理数：明细有行＝行数；今天文件在且真 0 条＝0；没有明细才看进度", () => {
@@ -19,6 +21,17 @@ test("#900 待处理数：明细有行＝行数；今天文件在且真 0 条＝
   assert.equal(重跑.待处理数(null, { 文: "待处理 5 条" }), 5);
   assert.equal(重跑.待处理数(null, { 文: "2/2" }), null);
   assert.equal(重跑.待处理数(null, null), null);
+});
+
+test("#900 只登记 3/4/5/6 的只读命令，13 等不许登记", () => {
+  const 号们 = Object.keys(重跑命令.命令表).map(Number).sort((a, b) => a - b);
+  assert.deepEqual(号们, [3, 4, 5, 6], "多登记/少登记都会让 R 越界");
+  assert.deepEqual(重跑命令.违规开关(), [], "命令表里混进了发消息/离线测试开关");
+  for (const 号 of 号们) assert.equal(重跑命令.脚本问题(号), "", `#${号} 脚本不存在`);
+  assert.equal(重跑命令.有命令(13), false, "13 号是 22号 的跑批，看板不许代跑");
+  assert.equal(重跑命令.有命令(15), false);
+  assert.match(重跑命令.取命令(6).脚本, /检查售后问题待跟进\.cjs$/);
+  assert.deepEqual(重跑命令.取命令(6).参数, ["--json"], "6 号不带 --json 只打印、不落 runtime");
 });
 
 test("#900 子进程输出前面混了别的字，也能从最后一行拿到结果", () => {
@@ -34,31 +47,74 @@ test("#900 错误压成一行且截断，完整内容留给日志", () => {
   assert.ok(长.endsWith("…"));
 });
 
-test("#900 子进程只跑一项：编号 6 跑出来的行数 = 取详情(6) 的行数", () => {
+test("#900 命令成功后才重读产物：行数＝取详情(6) 的行数，且只跑一个编号", async () => {
   const 详情 = 项详情.取详情(6);
-  const r = spawnSync(process.execPath, [path.join(项目, "tui", "重跑子进程.cjs"), "6"], {
-    cwd: 项目,
-    encoding: "utf8",
-    timeout: 60000,
+  let 跑过 = null;
+  const 得 = await 重跑子进程.跑一项(6, {
+    执行命令: async (命令) => {
+      跑过 = 命令;
+      return { 好: true, 码: 0, 出: "假命令：只读跑完\n", 错: "", 用时秒: 1 };
+    },
+    不记日志: true,
   });
-  const 得 = 重跑.解析(r.stdout);
-  assert.ok(得, `子进程没给结果：stdout=${r.stdout} stderr=${r.stderr}`);
+  assert.ok(跑过, "没去跑命令——又退回了只重读本地");
+  assert.equal(跑过.编号, 6);
   assert.equal(得.状态, "ok", 得.错);
   assert.equal(得.编号, 6);
   assert.equal(得.项名, "交接跟进表商品退回核对");
   assert.equal(得.待处理数, 详情.行们.length);
   assert.ok(得.检测 && 得.检测.状态, "没带产物新鲜度检测结果");
+  assert.ok(得.命令 && 得.命令.退出码 === 0, "结果里没带命令的退出码/用时");
+});
+
+test("#900 命令失败：不重读、不假装成功，只交真实报错首行", async () => {
+  const 得 = await 重跑子进程.跑一项(6, {
+    执行命令: async () => ({ 好: false, 码: 1, 出: "", 错: "EROFS: 文件写不了\n第二行细节", 用时秒: 2 }),
+    不记日志: true,
+  });
+  assert.equal(得.状态, "失败");
+  assert.match(得.错, /检查售后问题待跟进\.cjs：EROFS: 文件写不了/);
+  assert.doesNotMatch(得.错, /\n/, "界面提示必须是一行");
+});
+
+test("#900 有判据但没登记命令（13）：必须失败并说清，不许假装跑过", () => {
+  const r = spawnSync(process.execPath, [path.join(项目, "tui", "重跑子进程.cjs"), "13"], {
+    cwd: 项目,
+    encoding: "utf8",
+    timeout: 30000,
+  });
+  const 得 = 重跑.解析(r.stdout);
+  assert.ok(得, `子进程没给结果：stdout=${r.stdout} stderr=${r.stderr}`);
+  assert.equal(得.状态, "失败");
+  assert.match(得.错, /没登记只读重跑命令/);
 });
 
 test("#900 没有判据的编号必须失败并说清原因，不许假装跑过", () => {
   const r = spawnSync(process.execPath, [path.join(项目, "tui", "重跑子进程.cjs"), "999"], {
     cwd: 项目,
     encoding: "utf8",
-    timeout: 60000,
+    timeout: 30000,
   });
   const 得 = 重跑.解析(r.stdout);
   assert.equal(得.状态, "失败");
   assert.match(得.错, /检测表里没有这一项/);
+});
+
+test("#900 结果提示格式：已重跑 N 条（HH:MM:SS，数据 HH:MM）", () => {
+  assert.equal(
+    重跑.结果提示("交接跟进表商品退回核对", {
+      好: true,
+      待处理数: 2,
+      时: "12:34:56",
+      详情: { 时间: "2026-12-04 09:49:13" },
+    }),
+    "已重跑 交接跟进表商品退回核对：2 条（12:34:56，数据 09:49）",
+  );
+  assert.equal(
+    重跑.结果提示("交接跟进表商品退回核对", { 好: true, 待处理数: null, 时: "12:34:56", 详情: null }),
+    "已重跑 交接跟进表商品退回核对：—（12:34:56）",
+  );
+  assert.equal(重跑.结果提示("X", { 好: false, 错: "boom\n第二行" }), "重跑失败：X：boom");
 });
 
 test("#900 重跑日志按天落盘，成功/失败都写", () => {
@@ -78,10 +134,11 @@ test("#900 重跑日志按天落盘，成功/失败都写", () => {
   }
 });
 
-test("#900 总览按 R：先显示「正在重跑」，回来后显示结果并刷新总览（异步不卡界面）", async () => {
+test("#900 总览按 R：先显示「连后台重跑」，回来后显示结果；没登记的项直说去哪跑", () => {
   const 共享 = "D:/硅基公司/共享/工具/tui";
   const { TUI应用 } = require(path.join(共享, "tuiApp.js"));
   const TUI = require("../tui/总巡检TUI");
+  const 读巡检单 = require("../tui/读巡检单");
 
   const out = new EventEmitter();
   out.columns = 150;
@@ -96,40 +153,50 @@ test("#900 总览按 R：先显示「正在重跑」，回来后显示结果并�
   });
   app.running = true;
   app.lastFrameLines = null;
-  // 不调 onEnter：那会顺手预热 1号（起TUI --看 要 20 秒），跟这条用例无关
-  app.总览 = require("../tui/读巡检单").读总览();
+  app.总览 = 读巡检单.读总览();
   app.选中 = 0;
   app.提示 = "";
-  app.render();
 
-  const 序 = app.总览.明细.findIndex((x) => x.编号 === 6);
-  assert.ok(序 >= 0, "样例清单里没有第 6 项");
-  app.选中 = 序;
-
-  app.分发按键("R");
-  assert.match(app.提示, /正在重跑：交接跟进表商品退回核对/, `按 R 后没立刻提示：${app.提示}`);
-  assert.ok(app.重跑中, "没有重跑中的状态标记（连按会叠加）");
-
-  const 结果 = await new Promise((解决) => {
-    let 定时器 = null;
-    const 停 = (值) => {
-      if (定时器) clearTimeout(定时器);
-      定时器 = null;
-      解决(值);
+  // 不真起子进程（那会去后台抓数据，单测不该联网）：只验按键链路和提示格式。
+  const 原重跑 = 重跑.重跑一项;
+  let 收到 = null;
+  try {
+    重跑.重跑一项 = (编号, 回调) => {
+      收到 = { 编号, 回调 };
+      return { 编号, 开始: "00:00:00" };
     };
-    const 看 = setInterval(() => {
-      if (!app.重跑中) {
-        clearInterval(看);
-        停(app.提示);
-      }
-    }, 100);
-    定时器 = setTimeout(() => {
-      clearInterval(看);
-      停(app.提示);
-    }, 60000);
-  });
-  // 格式：已重跑 <项名>：<待处理数> 条（HH:MM:SS）＋数据文件时间（让人看得出读的是哪份数据）
-  assert.match(结果, /^已重跑 交接跟进表商品退回核对：\d+ 条（\d{2}:\d{2}:\d{2}(，数据 \d{2}-\d{2} \d{2}:\d{2}:\d{2})?）$/, `结果行不对：${结果}`);
+
+    const 序6 = app.总览.明细.findIndex((x) => x.编号 === 6);
+    assert.ok(序6 >= 0, "样例清单里没有第 6 项");
+    app.选中 = 序6;
+    app.分发按键("R");
+    assert.match(app.提示, /^正在重跑（连后台）：交接跟进表商品退回核对…$/, `按 R 后没立刻提示：${app.提示}`);
+    assert.ok(app.重跑中, "没有重跑中的状态标记（连按会叠加）");
+    assert.equal(收到.编号, 6, "R 没把选中的编号交给重跑");
+
+    收到.回调({
+      好: true,
+      编号: 6,
+      项名: "交接跟进表商品退回核对",
+      待处理数: 2,
+      时: "12:34:56",
+      详情: { 时间: "2026-12-04 09:49:13" },
+      进度: null,
+    });
+    assert.equal(app.提示, "已重跑 交接跟进表商品退回核对：2 条（12:34:56，数据 09:49）");
+
+    // 13 号没登记：不许再起子进程，必须直说去 22号。
+    收到 = null;
+    const 序13 = app.总览.明细.findIndex((x) => x.编号 === 13);
+    assert.ok(序13 >= 0, "样例清单里没有第 13 项");
+    app.选中 = 序13;
+    app.分发按键("R");
+    assert.equal(收到, null, "没登记的项也起了重跑子进程＝假装跑过");
+    assert.match(app.提示, /要在 22号 里重跑，看板不代跑/, app.提示);
+    assert.ok(!app.重跑中, "没登记的项不该留「重跑中」状态");
+  } finally {
+    重跑.重跑一项 = 原重跑;
+  }
 });
 
 test("#900 键位说明行必须写上 R（老板要知道按哪个键）", () => {
