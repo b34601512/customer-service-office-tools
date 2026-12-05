@@ -117,7 +117,7 @@ test("#906 改单表认「平台订单号」、补差表认「订单号」：备
     assert.ok(app.单据写, `${例.标题} 按 n 没打开写弹窗`);
     assert.equal(app.单据写.名, 例.单号, `${例.标题} 没认出单号列`);
     for (const 字 of `#906 自检 ${例.标题}`) 页.handleKey(字, app);
-    页.handleKey("enter", app);
+    页.handleKey("ctrl-s", app);
     assert.ok(单据备注.取(例.编号, 例.单号), `${例.标题} 的备注没按识别到的单号落盘`);
   }
   // 改单表不能用「新单号」当备注键（那是补发的快递号，不是这一行的平台订单号）
@@ -187,8 +187,8 @@ test("#902(b) 明细页按 n：写完立刻能 v 到（存的是这一行的单�
   页.handleKey("n", app);
   assert.ok(app.单据写, "n 没打开内联写弹窗");
   敲(app, 页, "老板写的中文备注");
-  页.handleKey("enter", app);
-  assert.equal(app.单据写, null, "Enter 后弹窗没关");
+  页.handleKey("ctrl-s", app);
+  assert.equal(app.单据写, null, "Ctrl+S 后弹窗没关");
   assert.equal(app.明细提示.startsWith("备注已存"), true, `n 写完提示不对：${app.明细提示}`);
 
   const 条 = 单据备注.取(6, "ORDER-B");
@@ -208,10 +208,10 @@ test("#902(b) 明细页按 n：空正文＝删掉这条，不留下空备注", (
   const { app, 页 } = 造应用();
   app.选中 = 0;
   页.handleKey("n", app);
-  // 弹窗带着原文打开：全删空再 Enter ＝ 删掉这条
+  // 弹窗带着原文打开：全删空再 Ctrl+S ＝ 删掉这条
   assert.equal(app.单据写.缓冲, "旧备注");
   for (let i = 0; i < 3; i += 1) 页.handleKey("backspace", app);
-  页.handleKey("enter", app);
+  页.handleKey("ctrl-s", app);
   assert.equal(单据备注.取(6, "ORDER-A"), null, "空正文没删掉备注");
   assert.match(String(app.明细提示), /已清空/);
 });

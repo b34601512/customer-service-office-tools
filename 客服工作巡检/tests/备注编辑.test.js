@@ -90,7 +90,7 @@ function 造清单app() {
   return app;
 }
 
-test("#911 项级备注：逐字打中文按 Enter，落盘正文与输入一致", () => {
+test("#911 项级备注：逐字打中文按 Ctrl+S，落盘正文与输入一致", () => {
   const 页 = 总看板.造清单页();
   const app = 造清单app();
   const 项 = app.总览.明细[0];
@@ -103,8 +103,8 @@ test("#911 项级备注：逐字打中文按 Enter，落盘正文与输入一致
   for (const 字 of "货退回了没") assert.equal(页.handleKey(字, app), true);
   assert.equal(app.弹窗.缓冲, 原文 + "货退回了没");
 
-  assert.equal(页.handleKey("enter", app), true);
-  assert.equal(app.弹窗, null, "Enter 后弹窗没关");
+  assert.equal(页.handleKey("ctrl-s", app), true);
+  assert.equal(app.弹窗, null, "Ctrl+S 后弹窗没关");
   assert.match(String(app.提示), /备注已存/);
 
   // 落盘：还在 备注-YYYY-MM-DD.json，键还是字符串编号，字段没多没少
@@ -187,8 +187,8 @@ test("#911 单据备注：左移两格再 Backspace，删的是光标左边那�
   页.handleKey("backspace", app);
   assert.equal(app.单据写.缓冲, "退已退", "Backspace 没删掉光标左边那个整字");
 
-  页.handleKey("enter", app);
-  assert.equal(app.单据写, null, "Enter 后弹窗没关");
+  页.handleKey("ctrl-s", app);
+  assert.equal(app.单据写, null, "Ctrl+S 后弹窗没关");
   assert.match(String(app.明细提示), /备注已存/);
   const 条 = 单据备注.取(6, "ORDER-E");
   assert.ok(条, "单据备注没落盘");
@@ -251,8 +251,8 @@ test("#911 bracketed paste：\"第一行\\r\\n第二行\" 整段插入，落盘�
   assert.equal(app.弹窗.缓冲, "第一行\n第二行", `粘贴没整段插入：${JSON.stringify(app.弹窗.缓冲)}`);
   assert.ok(!app.弹窗.缓冲.includes("\r"), "缓冲里还留着 \\r");
 
-  app.消费输入(Buffer.from("\r", "utf8")); // Enter
-  assert.equal(app.弹窗, null, "Enter 没保存");
+  app.消费输入(Buffer.from("\x13", "utf8")); // Ctrl+S
+  assert.equal(app.弹窗, null, "Ctrl+S 没保存");
   const 项 = app.总览.明细[0];
   const 条 = 备注.取(项.编号);
   assert.ok(条, "粘贴的备注没落盘");
@@ -271,8 +271,8 @@ test("#911 没有 bracketed paste 标记的终端：一块里带换行也算粘�
   app.分发按键("n");
   app.消费输入(Buffer.from("第三行\r\n第四行", "utf8"));
   assert.equal(app.单据写.缓冲, "第三行\n第四行");
-  // 单按 Enter 的 "\r" 不能被当成粘贴
-  app.消费输入(Buffer.from("\r", "utf8"));
+  // 单按 Ctrl+S（\x13）保存；单按 Enter 的 "\r" 不能被当成粘贴
+  app.消费输入(Buffer.from("\x13", "utf8"));
   assert.equal(app.单据写, null);
 });
 
@@ -358,14 +358,14 @@ test("#911 写弹窗模块只做编辑：存盘交给调用方注入（数据真
   const 弹 = 写弹窗.开({ 名: "x", 存: (正文) => ((收到 = 正文), "ok") });
   写弹窗.处理键("中", 弹, { 内宽: 20 });
   写弹窗.处理键("文", 弹, { 内宽: 20 });
-  const 果 = 写弹窗.处理键("enter", 弹, { 内宽: 20 });
+  const 果 = 写弹窗.处理键("ctrl-s", 弹, { 内宽: 20 });
   assert.equal(收到, "中文");
   assert.equal(果.关了, true);
   assert.equal(果.提示, "ok");
   // 存盘抛错时不关窗（老板写的字不能因为一次写盘失败就没了）
   const 错弹 = 写弹窗.开({ 名: "y", 存: () => { throw new Error("盘满了"); } });
   错弹.缓冲 = "别丢";
-  const 错果 = 写弹窗.处理键("enter", 错弹, { 内宽: 20 });
+  const 错果 = 写弹窗.处理键("ctrl-s", 错弹, { 内宽: 20 });
   assert.equal(错果.关了, false);
   assert.match(错果.提示, /没存上.*盘满了/);
 });

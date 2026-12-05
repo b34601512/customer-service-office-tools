@@ -10,42 +10,15 @@
 //   22号 的 TUI 多数在普通控制台里跑，所以它的同一套后路一直看得见——这也是
 //   「为什么只有一个地方能写中文」的另一半根因（第一半是 Ctrl+N 没翻译，已修）。
 const path = require("node:path");
-const { spawn, spawnSync } = require("node:child_process");
+const 共享小窗 = require("D:/硅基公司/共享/工具/tui/小窗.js");
 
 const 脚本 = path.join(__dirname, "备注输入窗.cjs");
 const 项目目录 = path.resolve(__dirname, "..");
 
-function 有wt() {
-  try {
-    return spawnSync("where", ["wt.exe"], { encoding: "utf8", timeout: 2000 }).status === 0;
-  } catch {
-    return false;
-  }
-}
-
-function 起cmd(参数们) {
-  const 子 = spawn("cmd.exe", ["/c", "start", "", process.execPath, 脚本, ...参数们], {
-    detached: true,
-    stdio: "ignore",
-    windowsHide: false,
-  });
-  子.on("error", () => {});
-  子.unref();
-  return 子;
-}
-
+// 起窗逻辑统一在 共享/工具/tui/小窗.js（#915）：wt 优先开可见新窗，没有 wt 才 cmd start。
+// 这里只保留「项级/单据级备注」的参数拼装，不再各存一份起窗命令。
 function 起(参数们, 标题) {
-  if (有wt()) {
-    const 子 = spawn(
-      "wt.exe",
-      ["-w", "-1", "-M", "--title", 标题, "-d", 项目目录, process.execPath, 脚本, ...参数们],
-      { detached: true, stdio: "ignore" },
-    );
-    子.on("error", () => 起cmd(参数们));
-    子.unref();
-    return 子;
-  }
-  return 起cmd(参数们);
+  return 共享小窗.起({ 脚本, 参数: 参数们, 标题, 目录: 项目目录 });
 }
 
 /** 项级备注的小窗（记录/巡检/备注-YYYY-MM-DD.json） */
