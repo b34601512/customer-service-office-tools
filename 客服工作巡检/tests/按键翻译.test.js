@@ -48,3 +48,33 @@ test("F2/F5/F8/F9 转义序列（SS3 与 CSI）都认", () => {
   assert.equal(解析转义键("\x1b[A"), "up");
   assert.equal(解析转义键("\x1b[B"), "down");
 });
+
+// 老板 2026-12-05：「备注的中文输入时好时坏」根因回归锁死：
+// 1. 焦点切换 \x1b[I / \x1b[O、私有 CSI \x1b[?2004h、未知 SS3 \x1bOM 必须立刻收口为 unknown，
+//    绝不能滞留在 escapeBuffer 里吃掉后续 10 个中文字符；
+// 2. 即使 escapeBuffer 里残留半截序列，遇到非 ASCII 中文也必须立刻清空并放行中文；
+// 3. 跨 chunk 拆开的 UTF-8 中文字节必须由 StringDecoder 拼回，不能变乱码。
+test("未知 CSI/SS3 序列不吞后续中文，且跨块 UTF-8 正常解码", () => {
+  const { TUI应用 } = require("D:/硅基公司/共享/工具/tui/tuiApp");
+  assert.equal(解析转义键("\x1b[I"), "unknown");
+  assert.equal(解析转义键("\x1b[O"), "unknown");
+  assert.equal(解析转义键("\x1b[?2004h"), "unknown");
+  assert.equal(解析转义键("\x1bOM"), "unknown");
+
+  const 收到 = [];
+  const app = new TUI应用({
+    pages: [{ key: "1", title: "测", handleKey: (k) => { 收到.push(k); return true; }, render: () => [] }],
+    output: { columns: 80, rows: 24, write() {}, on() {}, removeListener() {} },
+  });
+  // 焦点切换序列后紧跟中文
+  app.消费输入(Buffer.from("\x1b[I你好世界\x1b[O确认", "utf8"));
+  // 半截未完转义序列后直接来中文
+  app.消费输入(Buffer.from("\x1b[", "utf8"));
+  app.消费输入(Buffer.from("测", "utf8"));
+  // 拆成两半的 UTF-8 字节（"试" = E8 AF 95）
+  const 字 = Buffer.from("试", "utf8");
+  app.消费输入(字.subarray(0, 2));
+  app.消费输入(字.subarray(2));
+
+  assert.equal(收到.join(""), "你好世界确认测试");
+});
