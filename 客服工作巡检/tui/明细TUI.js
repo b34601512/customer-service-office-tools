@@ -211,6 +211,16 @@ function 造明细页(配置) {
       const 单号格 = 单号列 >= 0 ? 平行们[选中] : null;
       const 单号 = 单号列 >= 0 && 单号格 ? String((单号格.文 !== undefined ? 单号格.文 : 单号格[单号列]) ?? "").trim() : "";
       const 项编号 = 数.编号 !== undefined ? 数.编号 : 配置.单据编号;
+      // #915（老板 11:07 备注）：明细页要能一眼看到哪张单有备注（如「客服已安排回访」）。
+      //   只加显示前缀，不动数据/列宽/单号查找；备注表只读一次，避免每行读文件。
+      const 备注表 = 单据备注.读();
+      const 行有备注 = (行值) => {
+        if (单号列 < 0 || 项编号 === undefined || !Array.isArray(行值)) return false;
+        const 格 = 行值[单号列];
+        const 号 = String((格 && typeof 格 === "object" && "文" in 格 ? 格.文 : 格) ?? "").trim();
+        if (!号) return false;
+        return Boolean(备注表[单据备注.键(项编号, 号)]);
+      };
       const 当前条 = 单号 && 项编号 !== undefined ? 单据备注.取(项编号, 单号) : null;
       const 看 = app.单据看 && app.单据看.单号 === 单号 ? app.单据看 : null;
       let 面板们 = [];
@@ -241,7 +251,13 @@ function 造明细页(配置) {
           行.push("  " + 着色(`── ${项.标题} ──`, 状态色.待办));
           continue;
         }
-        const 行文 = "  " + 表格行(列宽们, 项.单元们);
+        const 单元们 = 项.单元们.map((c, i) => {
+          if (i !== 单号列 || !行有备注(项.单元们)) return c;
+          const 原 = c && typeof c === "object" && "文" in c ? c.文 : c;
+          const 文 = "✎ " + String(原 ?? "");
+          return c && typeof c === "object" && "文" in c ? { ...c, 文 } : 文;
+        });
+        const 行文 = "  " + 表格行(列宽们, 单元们);
         // 选中行：先纯文铺满到窗口宽，再整行反色——带颜色的单元直接反色会被段内 ANSI 重置打碎
         if (项.全局号 === 选中) 行.push(着色(行文 + " ".repeat(Math.max(0, app.columns - 1 - 显示宽度(行文))), "reverse"));
         else 行.push(项.色 ? 着色(行文, 项.色) : 行文);

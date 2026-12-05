@@ -273,3 +273,13 @@ test("#906 没找到任何候选列：红字写清实际有哪些列，不许只
 test.after(() => {
   fs.rmSync(临时根, { recursive: true, force: true });
 });
+
+test("#915 明细页：有单据备注的行，单号前带 ✎；没备注的不带", () => {
+  const 日 = 单据备注.今天();
+  单据备注.设(6, "ORDER-A", "客服已安排回访", 日);
+  单据备注.设(6, "ORDER-B", "", 日); // 前面的用例可能写过 B，这里清掉，专测「无备注不带 ✎」
+  const { app, 页 } = 造应用();
+  const 帧 = 去色(页.render(app).join("\n"));
+  assert.match(帧, /✎ ORDER-A/);
+  assert.doesNotMatch(帧, /✎ ORDER-B/);
+});
