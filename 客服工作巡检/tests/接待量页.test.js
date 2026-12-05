@@ -247,7 +247,7 @@ test("#896 离屏真帧：按 t 进接待量页、Esc 回清单（走总看板�
   app.render();
   const 回帧 = 剥离ANSI(out.帧.join(""));
   assert.ok(回帧.includes("序列号"), "回到清单后没画清单表");
-  assert.ok(回帧.includes("t 接待量"), "键位说明里没有 t（老板不知道按哪个键）");
+  assert.ok(回帧.includes("F9 接待量"), "键位说明里没有 F9（老板不知道按哪个键）");
 });
 
 test("#896 打开页面：后台读读取器，回来后页面能画（真实异步路径）", async () => {

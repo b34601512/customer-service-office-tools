@@ -4,7 +4,7 @@
 // 这条锁死：Ctrl+N → "ctrl-n"；Ctrl+C 不受影响。
 const test = require("node:test");
 const assert = require("node:assert");
-const { 翻译按键字符 } = require("D:/硅基公司/共享/工具/tui/tuiApp");
+const { 翻译按键字符, 解析转义键 } = require("D:/硅基公司/共享/工具/tui/tuiApp");
 
 test("Ctrl+N 翻成 ctrl-n（备注弹窗开中文小窗）", () => {
   assert.equal(翻译按键字符("\x0e"), "ctrl-n");
@@ -33,4 +33,18 @@ test("ctrl-n 进写弹窗：关弹窗并调小窗回调", () => {
   assert.equal(开了, 1);
   assert.equal(果.关了, true);
   assert.equal(果.提示, "已开独立小窗");
+});
+
+// 老板 2026-12-05：「所有快捷都改成不要切换中英文就可以按」。
+// 字母键会被中文输入法先吃掉；F1~F12 不经过 IME。这里锁死两种终端序列。
+test("F2/F5/F8/F9 转义序列（SS3 与 CSI）都认", () => {
+  assert.equal(解析转义键("\x1bOQ"), "f2");
+  assert.equal(解析转义键("\x1b[12~"), "f2");
+  assert.equal(解析转义键("\x1b[15~"), "f5");
+  assert.equal(解析转义键("\x1b[19~"), "f8");
+  assert.equal(解析转义键("\x1b[20~"), "f9");
+  assert.equal(解析转义键("\x1b[24~"), "f12");
+  // 方向键没有被功能键映射带坏
+  assert.equal(解析转义键("\x1b[A"), "up");
+  assert.equal(解析转义键("\x1b[B"), "down");
 });

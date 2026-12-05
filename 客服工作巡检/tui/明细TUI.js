@@ -140,6 +140,7 @@ function 造明细页(配置) {
     title: "明细",
     render(app) {
       const 数 = 取数据();
+      const 可全表 = Boolean(数 && (数.全表 === true || 数.全表));
       if (!数 || !数.列头 || !数.列头.length) {
         const 离线 = Boolean(数 && 数.只有离线);
         return [
@@ -279,11 +280,12 @@ function 造明细页(配置) {
           const 备注语 = 当前条
             ? 着色(`✎ 有备注（${当前条.状态 || "开"} ${当前条.写于 || ""}）`, 当前条.状态 === "已关" ? 状态色.完成 : 状态色.待办)
             : 着色("没有备注", "white");
-          行.push("  " + 着色(`选中 ${单号}：`, "brightWhite") + 备注语 + 着色("　v 看往来　n 写备注", "white"));
+          行.push("  " + 着色(`选中 ${单号}：`, "brightWhite") + 备注语 + 着色("　F3 看往来　F2 写备注", "white"));
         }
       }
       if (app.明细提示) 行.push("  " + 着色(截断(String(app.明细提示), Math.max(20, app.columns - 4)), /失败|没存上|写不了|错/.test(String(app.明细提示)) ? 状态色.失败 : 状态色.完成));
-      行.push("  " + 着色(`↑↓ 选行　PgUp/PgDn 翻页　r 重读${单号列 >= 0 ? "　n 写单据备注　v 看往来" : ""}　Esc/q 返回`, "white"));
+      const 全表提示 = 可全表 ? `　Tab ${数.全表 === true ? "未完结" : "全表"}` : "";
+      行.push("  " + 着色(`↑↓ 选行　PgUp/PgDn 翻页　F5 重读${单号列 >= 0 ? "　F2 写单据备注　F3 看往来" : ""}${全表提示}　Esc 返回`, "white"));
       // 写单据备注弹窗：盖在本页内容上（#911，跟总看板同一套引擎）。
       //   先按内容区高度补空行再叠加，弹窗才在屏幕中间，不会因为本页行数少而贴在顶上。
       if (!app.单据写) return 行;
@@ -294,6 +296,26 @@ function 造明细页(配置) {
     },
     handleKey(键, app) {
       const 数 = 取数据();
+      // 交接跟进表：老板要能看到表格里已勾选的订单。Tab 在「未完结」与「全表」间切换，
+      // 全表原样来自 03号 导出的 matrix，不在 TUI 里重算。
+      if (键 === "tab" && 数 && (数.全表 === true || 数.全表)) {
+        if (数.全表 === true) {
+          app.详情 = app.详情未完结 || null;
+          app.详情未完结 = null;
+          app.详情全表 = false;
+          app.明细提示 = "已切回未完结";
+        } else {
+          app.详情未完结 = 数;
+          app.详情 = 数.全表;
+          app.详情全表 = true;
+          app.明细提示 = "已切到全表：含 ☑ 已完结";
+        }
+        app.选中 = 0;
+        app.单据看 = null;
+        app.单据写 = null;
+        app.requestRender();
+        return true;
+      }
       const 平行们 = 全行们(数);
       const 总 = 平行们.length;
       const 步 = Math.max(3, app.contentHeight - 7);
@@ -312,7 +334,7 @@ function 造明细页(配置) {
 
       // 单据备注面板打开时，按键归面板：↑↓ 翻看往来，Esc/v 收起；不穿透到行选择
       if (app.单据看) {
-        if (键 === "escape" || 键 === "v" || 键 === "enter" || 键 === "q") {
+        if (键 === "escape" || 键 === "f3" || 键 === "v" || 键 === "enter" || 键 === "q") {
           app.单据看 = null;
           app.requestRender();
           return true;
@@ -332,15 +354,15 @@ function 造明细页(配置) {
 
       // 单据备注：n 在弹窗里写（#911）、v 看往来（issue #902(b)）
       const 列 = 数 && Array.isArray(数.列头) ? 单据备注.找单号列(数.列头) : -1;
-      if ((键 === "n" || 键 === "v") && 列 < 0) {
+      if ((键 === "f2" || 键 === "n" || 键 === "f3" || 键 === "v") && 列 < 0) {
         // 不能装作没看见按键（老板最恨「按了没反应」）；没认到列时要把实际列名说出来，
         //   否则老板看着「平台订单号」却被告知「没有单号列」，会以为程序瞎了（#906 两张截图）。
         const 实际 = 实际列名们(数);
-        app.明细提示 = `这一项没有单号列，写不了单据备注；要写整项备注请回清单按 n；实际列：${实际.length ? 实际.join("、") : "（无列头）"}`;
+        app.明细提示 = `这一项没有单号列，写不了单据备注；要写整项备注请回清单按 F2；实际列：${实际.length ? 实际.join("、") : "（无列头）"}`;
         app.requestRender();
         return true;
       }
-      if (键 === "n" || 键 === "v") {
+      if (键 === "f2" || 键 === "n" || 键 === "f3" || 键 === "v") {
         const 选中 = Math.min(app.选中 || 0, Math.max(0, 总 - 1));
         const 格 = 平行们[选中];
         const 单号 = 格 ? String((格.文 !== undefined ? 格.文 : 格[列]) ?? "").trim() : "";
@@ -350,10 +372,10 @@ function 造明细页(配置) {
           app.requestRender();
           return true;
         }
-        if (键 === "v") {
+        if (键 === "f3" || 键 === "v") {
           const 条 = 单据备注.取(项编号, 单号);
           if (!条) {
-            app.明细提示 = `单号 ${单号} 还没有备注（按 n 写一条）`;
+            app.明细提示 = `单号 ${单号} 还没有备注（按 F2 写一条）`;
           } else {
             app.单据看 = { 编号: 项编号, 单号, 滚: 0 };
             app.明细提示 = "";
@@ -380,7 +402,7 @@ function 造明细页(配置) {
         app.requestRender();
         return true;
       }
-      if (键 === "r") {
+      if (键 === "f5" || 键 === "r") {
         app.选中 = 0;
         app.requestRender();
         return true;

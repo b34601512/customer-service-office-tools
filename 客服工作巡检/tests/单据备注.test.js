@@ -124,6 +124,20 @@ test("#906 改单表认「平台订单号」、补差表认「订单号」：备
   assert.equal(单据备注.取(5, "SF5160294282707"), null);
 });
 
+test("中文输入法不切英文：明细页 F2 写备注、F3 看往来，和 n/v 等价", () => {
+  const { app, 页 } = 造应用();
+  app.选中 = 0;
+  页.handleKey("f2", app);
+  assert.ok(app.单据写, "F2 没打开写弹窗");
+  敲(app, 页, "F2 写的中文备注");
+  页.handleKey("ctrl-s", app);
+  assert.ok(单据备注.取(6, "ORDER-A"), "F2 写完没落盘");
+  app.选中 = 0;
+  页.handleKey("f3", app);
+  assert.ok(app.单据看, "F3 没打开往来面板");
+  assert.equal(app.单据看.单号, "ORDER-A");
+});
+
 test("#902(b) 键是「项编号+单号」，不会把不同项的同号单串到一起", () => {
   assert.equal(单据备注.键(6, "ORDER-A"), "6|ORDER-A");
   assert.deepEqual(单据备注.拆键("6|ORDER-A"), { 编号: 6, 单号: "ORDER-A" });

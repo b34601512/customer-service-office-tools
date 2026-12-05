@@ -119,6 +119,15 @@ test("#911 项级备注：逐字打中文按 Ctrl+S，落盘正文与输入一�
   assert.ok(Object.prototype.hasOwnProperty.call(盘, String(项.编号)), "键不是字符串编号");
 });
 
+test("中文输入法不切英文：总看板 F2 和 n 一样打开写弹窗", () => {
+  const 页 = 总看板.造清单页();
+  const app = 造清单app();
+  assert.equal(页.handleKey("f2", app), true, "F2 没被清单页接住");
+  assert.ok(app.弹窗 && app.弹窗.种 === "写", "F2 没打开内联写弹窗");
+  页.handleKey("escape", app);
+  assert.equal(app.弹窗, null, "Esc 没取消");
+});
+
 test("#911 项级备注：Esc 取消不落盘", () => {
   const 页 = 总看板.造清单页();
   const app = 造清单app();

@@ -7,6 +7,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const 项详情 = require("../tui/项详情");
+const { 造明细页 } = require("../tui/明细TUI");
 
 test("#902(a) 第 6 项明细必须有「登记状态/退回自动检测/结论」三列", () => {
   const 列名 = 项详情.来源表["6"].列.map(([名]) => 名);
@@ -123,4 +124,36 @@ test("#902 统计缺了就算不出来写 —：全表行数/已完结数不许�
     const 数 = 项详情.取详情(6);
     assert.equal(数.计数文, "全表 — 行：☑已完结 — / ☐未完结 —");
   });
+});
+
+test("#915 交接跟进表：明细页按 Tab 在未完结/全表间切换（全表能看到 ☑）", () => {
+  const 列头 = [{ 文: "是否已完结", 宽: 8 }, { 文: "单号", 宽: 10 }];
+  const 未完结 = {
+    编号: 6,
+    标题: "交接跟进表",
+    文件: "未完结.json",
+    时间: null,
+    列头,
+    列宽: [8, 10],
+    行们: [["☐", "A"]],
+    说明: "",
+    计数文: "全表 2 行：☑已完结 1 / ☐未完结 1",
+    提示们: [],
+  };
+  const 全表 = {
+    ...未完结,
+    标题: "交接跟进表（全表）",
+    文件: "全表.json",
+    行们: [["☑", "A"], ["☐", "B"]],
+    全表: true,
+  };
+  未完结.全表 = 全表;
+  const app = { 选中: 0, columns: 80, contentHeight: 30, requestRender() {}, 详情: 未完结 };
+  const 页 = 造明细页({ 标题: "交接跟进表", 取数据: () => app.详情 });
+  页.handleKey("tab", app);
+  assert.equal(app.详情, 全表, "Tab 没切到全表");
+  assert.equal(app.详情.行们.length, 2);
+  assert.equal(app.详情.行们[0][0], "☑");
+  页.handleKey("tab", app);
+  assert.equal(app.详情, 未完结, "Tab 没切回未完结");
 });

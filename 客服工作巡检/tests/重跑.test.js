@@ -213,8 +213,8 @@ test("#900 总览按 R：先显示「连后台重跑」，回来后显示结果�
   }
 });
 
-test("#900 键位说明行必须写上 R（老板要知道按哪个键）", () => {
+test("#900 键位说明行必须写上 F6（老板要知道按哪个键）", () => {
   const TUI = require("../tui/总巡检TUI");
   const 页 = TUI.造清单页();
-  assert.match(String(页.footer()), /R 重跑这一项/);
+  assert.match(String(页.footer()), /F6 重跑这一项/);
 });
