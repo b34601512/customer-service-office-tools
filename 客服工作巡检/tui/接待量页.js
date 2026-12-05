@@ -277,14 +277,14 @@ function 关闭(app) {
 
 /**
  * 接待量页按键。返回 true＝已消费。
- * Esc/←/q/t 返回清单；r 重读；↑↓/PgUp/PgDn 滚动（只有超屏才真动）。
+ * Esc/←/F9 返回清单；F5 重读；↑↓/PgUp/PgDn 滚动（只有超屏才真动）。
  */
 function 处理键(键, app) {
-  if (键 === "escape" || 键 === "left" || 键 === "q" || 键 === "t" || 键 === "backspace") {
+  if (键 === "escape" || 键 === "left" || 键 === "q" || 键 === "f9" || 键 === "t" || 键 === "backspace") {
     关闭(app);
     return true;
   }
-  if (键 === "r") {
+  if (键 === "f5" || 键 === "r") {
     载入(app);
     return true;
   }
@@ -301,7 +301,7 @@ function 处理键(键, app) {
 function 页脚(app) {
   const 载 = (app && app.接待量) || {};
   return (
-    "↑↓/PgUp/PgDn 翻看　r 重读四路数　Esc/t 返回清单" +
+    "↑↓/PgUp/PgDn 翻看　F5 重读四路数　Esc/F9 返回清单" +
     (载.载入中 ? "　（正在读…）" : "") +
     (载.错 ? "　（读取器报错）" : "")
   );
