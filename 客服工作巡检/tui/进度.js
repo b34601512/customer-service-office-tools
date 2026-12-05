@@ -7,29 +7,61 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { execFile } = require("node:child_process");
 
-// ── 1号（15）：TUI 在跑 1 格 + 后台在跑 1 格 = 2 格
+// ── 1号（15）：TUI 在跑 1 格 + 后台督办在跑 1 格 = 2 格
+// W51（2026-12-05）：判据真源在 起TUI.json 的「认进程全部」（两段都要活），这里只取结果，
+// 不再自己拿「TUI 在」当「1号 在跑」。查一次走 起TUI --查 1号 --json，不再分别跑两条 PowerShell。
 let 一号缓存 = null;
 function 进度_1号() {
-  if (!一号缓存) return { 分子: null, 分母: 2, 文: "查询中", 说明: "正在查 1号 TUI/后台" };
+  if (!一号缓存) return { 分子: null, 分母: 2, 文: "查询中", 说明: "正在查 1号 TUI/后台督办" };
   return 一号缓存;
 }
 
+/** 把 起TUI --查 1号 --json 的段变成总看板能显示的两半（纯函数，测试不跑 PowerShell） */
+function 拼一号状态(段们) {
+  const 段 = Array.isArray(段们) ? 段们 : [];
+  const 找 = (正) => 段.find((x) => 正.test(String((x && x.特征) || ""))) || null;
+  const TUI = 找(/startControlCenter/i);
+  // 配置写 src/main.js run（正斜杠），实际命令行是 src\main.js run；正则同时认两种
+  const 后台 = 找(/main\.js\s+run/i);
+  const 段文 = (x, 名) => {
+    if (!x) return `${名}：状态没读到`;
+    if (!x.在) return `${名}：没在跑${x.动作 ? `（${x.动作}）` : ""}`;
+    const pid们 = Array.isArray(x.pid) ? x.pid.filter((p) => p !== null && p !== undefined) : [];
+    return `${名}：在跑${pid们.length ? `（pid ${pid们.join(",")}）` : ""}`;
+  };
+  const 分子 = (TUI && TUI.在 ? 1 : 0) + (后台 && 后台.在 ? 1 : 0);
+  const 人做 = 段.filter((x) => x && !x.在 && x.待办).map((x) => x.待办)[0] || "";
+  return {
+    分子,
+    分母: 2,
+    文: `${分子}/2`,
+    说明: `${段文(TUI, "TUI")}｜${段文(后台, "后台督办")}`,
+    人做,
+  };
+}
+
 function 刷新_1号(回调) {
-  const 收尾 = (TUI在, 后台) => {
-    const 得 = (TUI在 ? 1 : 0) + (后台 ? 1 : 0);
-    一号缓存 = { 分子: 得, 分母: 2, 文: `${得}/2`, 说明: `TUI ${TUI在 ? "在" : "缺"}、后台 ${后台 ? "在" : "缺"}` };
+  const 收尾 = (值) => {
+    一号缓存 = 值;
     if (typeof 回调 === "function") 回调(一号缓存);
   };
-  execFile(process.execPath, ["D:/桌面/木婉清/工具/起TUI.cjs", "--看"], { encoding: "utf8", timeout: 90000 }, (错, 出) => {
-    const TUI在 = !错 && /1号\s*在跑/.test(String(出 || ""));
-    // PowerShell 必须设 UTF-8，否则输出的中文是乱码，命令行里永远匹配不上
-    const 查 =
-      "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process -Filter 'Name=''node.exe''' | ForEach-Object { $_.CommandLine }";
-    execFile("powershell.exe", ["-NoProfile", "-Command", 查], { encoding: "utf8", timeout: 90000 }, (错2, 全) => {
-      const 后台 = !错2 && /main\.js\s+run/.test(String(全 || ""));
-      收尾(TUI在, 后台);
-    });
-  });
+  execFile(
+    process.execPath,
+    ["D:/桌面/木婉清/工具/起TUI.cjs", "--查", "1号", "--json"],
+    { encoding: "utf8", timeout: 90000 },
+    (错, 出) => {
+      if (错) {
+        收尾({ 分子: null, 分母: 2, 文: "查询失败", 说明: `查 1号 状态失败：${错.message}` });
+        return;
+      }
+      try {
+        const j = JSON.parse(String(出 || "").trim());
+        收尾(拼一号状态(j.段));
+      } catch (e) {
+        收尾({ 分子: null, 分母: 2, 文: "查询失败", 说明: `1号 状态读不懂：${e.message}` });
+      }
+    },
+  );
 }
 
 // ── 9号（2）：停更口径唯一真源在 检测.js 的 九号停更原因()
@@ -134,8 +166,25 @@ function 进度_22号() {
 // ── 12（8）：发票。待办数唯一真源＝发票验收页那套判据（登记总览数据.构建登记验收视图）。
 // issue #901：明细页「待办 1」、总览却因 12 号没接进度而退回 ✔。这里不许另算一套，
 //   直接复用 05 号验收页的同一批函数：读取待办发票 → 待登记条目 → 核对缓存 → 构建视图。
-function 进度_发票() {
+function 进度_发票(选项 = {}) {
   try {
+    // #912（黎路遥 2026-12-05）：「为什么一按 j 就亮绿灯」——发票的待办数是拿平台旧清单算的，
+    //   今天 05 号还没跑只读同步时也会算出「需人工 0」，于是一按 j（重新渲染）就冒绿 ●。
+    //   先认今天的同步留档：文件不在＝今天没跑，返 null 让界面画「—」，绝不拿旧数据报平安。
+    const 留档目录 =
+      选项.留档目录 || "D:/硅基公司/员工/05.发票专员·李沅芷/专项/2.发票自动化/runtime";
+    const 日 = 选项.日期 || 今天().replace(/-/g, "");
+    const 留档 = path.join(留档目录, `同步留档-${日}.jsonl`);
+    if (!fs.existsSync(留档)) {
+      return {
+        分子: null,
+        分母: null,
+        文: "—",
+        待办数: null,
+        需人工数: null,
+        说明: `今天还没跑发票只读同步（同步留档-${日}.jsonl 不存在）；05号跑完才有今天的待办口径`,
+      };
+    }
     const 模 = require("D:/硅基公司/员工/05.发票专员·李沅芷/专项/2.发票自动化/tui/登记总览数据");
     const 待 = 模.读取待办发票();
     const 条目 = 模.读取待登记条目();
@@ -244,4 +293,4 @@ function 最新文件(目录, 正则) {
   return 最优;
 }
 
-module.exports = { 取进度, 刷新_1号, 清缓存, 清一项缓存, 记一项缓存, 进度_发票 };
+module.exports = { 取进度, 刷新_1号, 清缓存, 清一项缓存, 记一项缓存, 进度_发票, 拼一号状态 };

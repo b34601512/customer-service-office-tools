@@ -14,8 +14,13 @@
  *
  * 用法：
  *   node 工具/起TUI.cjs --看           # 列表 + 现在在不在跑
+ *   node 工具/起TUI.cjs --查 1号        # 只说这一条现在什么状态（多进程要分开说缺哪半）
+ *   node 工具/起TUI.cjs --查 1号 --json # 同上，给 进度.js 读的结构化结果
  *   node 工具/起TUI.cjs 发票           # 起（已在跑则只报 pid，不动）
  *   node 工具/起TUI.cjs 5号 --强制      # 明知在跑也要再起一扇（极少用；不杀旧的）
+ *
+ * 一条要多个进程同时在跑才算「在跑」：配置写 `认进程全部`（数组），有它就以它为准；
+ * 旧的单串 `认进程` 继续给别的条目用。缺了哪半必须点名，绝不拿「TUI 在」冒充「整体在跑」。
  *
  * 退出码：0＝已在跑或起成功；1＝没认出来／起失败。
  */
@@ -31,7 +36,16 @@ function 跑(cmd, args, opts) {
   return spawnSync(cmd, args, { encoding: "utf8", timeout: 60000, ...opts });
 }
 
-/** 用命令行里的特征串找进程（只读，不动别人） */
+/**
+ * 命令行/认进程串统一口径：反斜杠换成正斜杠、转小写。
+ * 为什么加（2026-12-05 W51）：实际进程是 `node src\main.js run`，配置里写的是
+ * `src/main.js run`；PowerShell 的 -like 不认斜杠方向，后台明明在跑也会被判「没在跑」。
+ * 巡检单.cjs 早就是这么比的（规整），起TUI 这边漏了。
+ */
+function 规整(s) {
+  return String(s || "").replace(/\\/g, "/").toLowerCase();
+}
+
 function 找进程(特征, 进程名) {
   // 为什么加「进程名」：2026-12-04 实测，5号 的认进程串是 `cli.py`，
   // 而子代理（node.exe）任务正文里写了「python.exe cli.py」，被命令行 like 一口吞下，
@@ -43,10 +57,11 @@ function 找进程(特征, 进程名) {
   const 名条件 = 进程名
     ? ` -and $_.Name -eq '${进程名}'`
     : "";
+  const 要 = 规整(特征).replace(/'/g, "''");
   const ps = 跑("powershell.exe", [
     "-NoProfile",
     "-Command",
-    `[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -like '*${特征}*'${名条件} -and $_.Name -notlike 'bash*' -and $_.Name -notlike 'powershell*' -and $_.Name -notlike 'cmd.exe' -and $_.CommandLine -notlike '*pi-coding-agent*' -and $_.CommandLine -notlike '*--print*' } | Select-Object ProcessId,Name`,
+    `[Console]::OutputEncoding=[Text.Encoding]::UTF8; $f='${要}'; Get-CimInstance Win32_Process | Where-Object { $cl=''; try { $cl=[string]$_.CommandLine } catch {}; $cl -and $cl.Replace([char]92,'/').ToLower().Contains($f)${名条件} -and $_.Name -notlike 'bash*' -and $_.Name -notlike 'powershell*' -and $_.Name -notlike 'cmd.exe' -and $cl -notlike '*pi-coding-agent*' -and $cl -notlike '*--print*' } | Select-Object ProcessId,Name`,
   ]);
   const 行 = (ps.stdout || "").split("\n").map((x) => x.trim()).filter((x) => /^\d/.test(x));
   return 行.map((x) => {
@@ -82,17 +97,61 @@ function 找窗口(标题) {
   }
 }
 
-/** 在不在跑：命令行特征命中 或 窗口标题命中，两条都算（任一命中即视为在跑，防重复开） */
-function 查活(e) {
-  const 进程 = 找进程(e.认进程, e.进程名);
-  const 窗口 = 找窗口(e.窗口标题);
-  const 活 = 进程.length > 0 || 窗口.length > 0;
-  const 说明 = 进程.length
-    ? `pid=${进程.map((x) => x.pid).join(",")}`
-    : 窗口.length
-      ? `窗口「${e.窗口标题}」在`
-      : "";
-  return { 活, 说明, 进程, 窗口 };
+/** 这一条要认哪些进程串：`认进程全部` 优先（多段都要在），否则退回旧的单串 `认进程`。 */
+function 认串们(e) {
+  const 全 = Array.isArray(e.认进程全部) ? e.认进程全部.filter(Boolean) : [];
+  return 全.length ? 全 : e.认进程 ? [e.认进程] : [];
+}
+
+/** 每段的人话名字（不写就用进程串本身，别让界面露出机器串） */
+function 段名(e, 特征) {
+  return (e.段名 && e.段名[特征]) || 特征;
+}
+
+/** 缺这一段时人必须做什么；写了就代表「程序不能替人做」 */
+function 段动作(e, 特征) {
+  return (e.缺段动作 && e.缺段动作[特征]) || "";
+}
+
+/** 缺这一段时「客服主管待办」列该写的短话（12 格内） */
+function 段待办(e, 特征) {
+  return (e.缺段待办 && e.缺段待办[特征]) || "";
+}
+
+/**
+ * 在不在跑。单进程条目维持旧口径（命令行或窗口命中即算在跑，防重复开）；
+ * 多进程条目（`认进程全部`）必须每一段都命中才算「全在」——窗口只出现在单进程兜底，
+ * 因为一扇窗只能证明其中一扇，不能替另一段（比如后台督办）作证。
+ */
+function 查活(e, 探 = { 找进程, 找窗口 }) {
+  const 串们 = 认串们(e);
+  const 段们 = 串们.map((特征) => {
+    const 命中 = 探.找进程(特征, e.进程名);
+    return {
+      特征,
+      名: 段名(e, 特征),
+      在: 命中.length > 0,
+      pid: 命中.map((x) => x.pid),
+      动作: 段动作(e, 特征),
+      待办: 段待办(e, 特征),
+    };
+  });
+  const 多段 = 段们.length > 1;
+  const 窗口 = 多段 ? [] : 探.找窗口(e.窗口标题);
+  const 全在 = 段们.length > 0 && 段们.every((x) => x.在);
+  const 缺 = 段们.filter((x) => !x.在);
+  const 半 = 多段 && !全在 && 段们.some((x) => x.在);
+  const 说明 = 全在
+    ? 段们.map((x) => (多段 ? `${x.名} ` : "") + (x.pid.length ? `pid=${x.pid.join(",")}` : "在")).join("、")
+    : 多段
+      ? [
+          ...段们.filter((x) => x.在).map((x) => `${x.名} pid=${x.pid.join(",")}`),
+          ...缺.map((x) => `缺 ${x.名}`),
+        ].join("；")
+      : 窗口.length
+        ? `窗口「${e.窗口标题}」在`
+        : "";
+  return { 活: 全在 || (!多段 && 窗口.length > 0), 全在, 半, 段们, 缺, 说明, 窗口 };
 }
 
 function 找条目(词) {
@@ -105,9 +164,40 @@ function 打印表() {
   console.log("可以起的窗口（配置在 工具/起TUI.json）：");
   for (const e of 配置.条目) {
     const 查 = 查活(e);
-    const 状态 = 查.活 ? `在跑 ${查.说明}` : "没在跑";
+    const 状态 = 查.全在
+      ? `在跑 ${查.说明}`
+      : 查.半
+        ? `只起一半（${查.缺.map((x) => `${x.名}没在跑`).join("、")}）`
+        : 查.活
+          ? `在跑 ${查.说明}`
+          : "没在跑";
     console.log(`  · ${e.叫法[0]}　${状态}　标题「${e.窗口标题}」　启动脚本 ${e.启动.文件}`);
   }
+}
+
+/** 状态话：`--查` 和 `--起` 共用同一份，避免两处各说一套。 */
+function 在跑话(e, 查) {
+  const 叫 = e.叫法[0];
+  if (查.全在) {
+    const 段文 = 查.段们
+      .map((x) => `${x.名}${x.pid.length ? ` pid=${x.pid.join(",")}` : ""}`)
+      .join("、");
+    const 都在 = 查.段们.length > 1 ? `（${查.段们.map((x) => x.名).join("+")} 都在）` : "";
+    return `已经在跑，不动它：${叫} ${段文}${都在}　标题「${e.窗口标题}」`;
+  }
+  if (查.半) {
+    const 在们 = 查.段们
+      .filter((x) => x.在)
+      .map((x) => `${x.名} 在（pid ${x.pid.join(",")}）`)
+      .join("，");
+    const 缺们 = 查.缺.map((x) => `${x.名}没在跑`).join("、");
+    const 动作们 = 查.缺.map((x) => x.动作).filter(Boolean);
+    const 动作 = 动作们.length ? ` → ${动作们.join("；")}` : "";
+    const 别按 = 动作们.length ? "（程序不能替你按，会重复开一套督办）" : "";
+    return `${叫} 只起了一半：${在们}，${缺们}${动作}${别按}`;
+  }
+  if (查.活) return `已经在跑，不动它：${叫}（窗口「${e.窗口标题}」在）`;
+  return `${叫} 没在跑`;
 }
 
 /**
@@ -150,11 +240,42 @@ function 主() {
     console.error(`没认出来「${词}」，先看 --看 里有哪些叫法。`);
     return 1;
   }
+
+  // --查：只报状态，不起窗。给 进度.js 和人工排查共用；--json 是结构化结果。
+  if (参数.includes("--查")) {
+    const 查 = 查活(条目);
+    if (参数.includes("--json")) {
+      console.log(
+        JSON.stringify({
+          叫法: 条目.叫法[0],
+          窗口标题: 条目.窗口标题,
+          全在: 查.全在,
+          半: 查.半,
+          活: 查.活,
+          说明: 查.说明,
+          段: 查.段们,
+        }),
+      );
+    } else {
+      console.log(在跑话(条目, 查));
+    }
+    return 查.活 ? 0 : 1;
+  }
+
   const 已活 = 查活(条目);
-  if (已活.活 && !参数.includes("--强制")) {
-    console.log(`已经在跑，不动它：${条目.叫法[0]} ${已活.说明}　标题「${条目.窗口标题}」`);
-    console.log("（要看就在那个窗/标签里看；不要杀、不要重起——重起不会更清楚，只会多一扇。）");
-    return 0;
+  if (!参数.includes("--强制")) {
+    // 全部都在 / 单进程窗口兜底：照旧不动它
+    if (已活.全在 || (已活.活 && !已活.半)) {
+      console.log(在跑话(条目, 已活));
+      console.log("（要看就在那个窗/标签里看；不要杀、不要重起——重起不会更清楚，只会多一扇。）");
+      return 0;
+    }
+    // 多进程只起一部分，而缺的那段必须人去按：点名缺哪半，绝不代按后台督办
+    if (已活.半 && 已活.缺.some((x) => x.动作)) {
+      console.log(在跑话(条目, 已活));
+      return 0;
+    }
+    // 缺的那段是启动脚本自己负责的（例如只有后台在、TUI 没开）：继续往下起 TUI
   }
   // ── 开窗闸：新开一扇 TUI 也算开窗，要过闸（2026-11-26 13:2x 他令：没允许只跑子代理）──
   // 自己干活的活丢弃；这扇是他点名要看的常驻界面（5号/发票），在 开窗闸.json 的免口令名单里。
@@ -175,6 +296,13 @@ function 主() {
     const 查 = 查活(条目);
     if (查.活) {
       console.log(`起好了：${查.说明}　标题「${条目.窗口标题}」`);
+      // TUI 起来不等于 1号 整体在跑：还缺哪半必须当场说，别让下一个人再被「在跑」骗一次
+      const 缺有动作 = 查.缺.filter((x) => x.动作);
+      if (!查.全在 && 缺有动作.length) {
+        console.log(
+          `但${缺有动作.map((x) => `${x.名}没在跑`).join("、")} → ${缺有动作.map((x) => x.动作).join("；")}（程序不能替你按，会重复开一套督办）`,
+        );
+      }
       return 0;
     }
   }
@@ -182,4 +310,6 @@ function 主() {
   return 1;
 }
 
-process.exit(主());
+if (require.main === module) process.exit(主());
+
+module.exports = { 认串们, 段名, 段动作, 段待办, 查活, 在跑话, 打印表, 规整, 找条目 };

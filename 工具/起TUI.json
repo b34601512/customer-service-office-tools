@@ -13,6 +13,20 @@
     "文件": "启动\\起1号.cjs"
    },
    "认进程": "startControlCenter.js",
+   "认进程全部": [
+    "startControlCenter.js",
+    "src/main.js run"
+   ],
+   "段名": {
+    "startControlCenter.js": "TUI",
+    "src/main.js run": "后台督办"
+   },
+   "缺段动作": {
+    "src/main.js run": "到 1 号 窗口「1 总览」按「后台启动」"
+   },
+   "缺段待办": {
+    "src/main.js run": "去按后台启动"
+   },
    "窗口标题": "1号 客服超时督办",
    "进程名": "node.exe"
   },

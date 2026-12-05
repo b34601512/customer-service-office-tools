@@ -1,0 +1,31 @@
+{
+ "时间": "2026-12-05 08:49:25",
+ "方法": "Get-CimInstance Win32_Process（排除 pi-coding-agent 自身命令行里的任务文案）",
+ "判据": "① 命令行含 startControlCenter.js ② 命令行含 src/main.js run；两个都在才算跑完",
+ "TUI": [
+  {
+   "ProcessId": 11692,
+   "ParentProcessId": 19552,
+   "Name": "node.exe",
+   "CreationDate": "/Date(1796431339859)/",
+   "CommandLine": "node src\\controlCenter\\startControlCenter.js"
+  }
+ ],
+ "后台监控": [],
+ "结论": "TUI 在，后台监控缺失",
+ "启动器状态查询": {
+  "命令": "cd \"D:/硅基公司/员工/03.巡检员·霍青桐/专项/1.客服超时督办\" && node scripts/每日自动启动.cjs --状态",
+  "跑时": "2026-12-05 08:57:18",
+  "退出码": 0,
+  "原文": [
+   "[2026/12/5 08:57:18] ⚠ 这些进程命令行只有相对路径，无法确认归属，按本项目的\"在跑\"处理：TUI pid=11692",
+   "[2026/12/5 08:57:18] 状态查询：TUI 1 个（pid 11692）；后台监控 0 个"
+  ],
+  "结论": "TUI 1 个（pid 11692）；后台监控 0 个"
+ },
+ "后台缺失佐证": {
+  "supervisor_pid文件": "runtime/supervisor.pid = 27496（查无此进程）",
+  "主程序日志": "runtime/current-run.log 末尾停在 2026-12-05 08:42:20 TUI 启动行，无后台监控干活行",
+  "全进程扫描": "Win32_Process 中无命令行含 main.js run 的进程（排除 pi-coding-agent 自身）"
+ }
+}
