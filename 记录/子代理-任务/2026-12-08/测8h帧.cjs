@@ -1,0 +1,16 @@
+const fs=require("fs"),os=require("os"),path=require("path");
+const { TUI应用 } = require("D:/硅基公司/共享/工具/tui/tuiApp.js");
+const { 读快照 } = require("D:/硅基公司/员工/06.电商店铺后台专员·骆冰/专项/22.后台售后服务单漏处理检查项目/tui/数据快照");
+const { 创建页面们 } = require("D:/硅基公司/员工/06.电商店铺后台专员·骆冰/专项/22.后台售后服务单漏处理检查项目/tui/后台漏处理TUI");
+const { 空工单 } = require("D:/硅基公司/员工/06.电商店铺后台专员·骆冰/专项/22.后台售后服务单漏处理检查项目/tests/夹具/十四店.cjs");
+const 根=fs.mkdtempSync(path.join(os.tmpdir(),"22-8h-"));
+const w=(r,d)=>{const f=path.join(根,r);fs.mkdirSync(path.dirname(f),{recursive:true});fs.writeFileSync(f,JSON.stringify(d));};
+w("project-config/stores.json",{platforms:{pdd:{label:"拼多多",stores:[{key:"pdd01",name:"拼多多一店"}]}}});
+const 时=new Date(Date.now()-8*3600*1000).toISOString();
+w("runtime/pdd/概览-pdd01.json",{checkedAt:时,risk:{"24小时内将逾期订单数":0,"24小时内平台同意退款":0},filters:{待商家处理:1}});
+w("runtime/pdd/待商家处理-pdd01.json",{store:"pdd01",checkedAt:时,alerts:[]});
+const app=new TUI应用({title:"x",pages:创建页面们({读数据:()=>读快照(根),读工单:空工单,备注根:根,日期:"2026-12-04"}),output:{columns:140,rows:50,write(){},on(){},removeListener(){}}});
+app.切换页面(0);
+const 帧=app.构建帧().map(l=>String(l).replace(/\x1b\[[0-9;]*m/g,""));
+帧.slice(0,20).forEach((l,i)=>console.log(i,JSON.stringify(l.slice(0,160))));
+fs.rmSync(根,{recursive:true,force:true});

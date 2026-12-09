@@ -1,0 +1,11 @@
+const { TUI应用 } = require("D:/硅基公司/共享/工具/tui/tuiApp.js");
+const { 读快照 } = require("D:/硅基公司/员工/06.电商店铺后台专员·骆冰/专项/22.后台售后服务单漏处理检查项目/tui/数据快照");
+const { 创建页面们, 排序店行 } = require("D:/硅基公司/员工/06.电商店铺后台专员·骆冰/专项/22.后台售后服务单漏处理检查项目/tui/后台漏处理TUI");
+const { 造十四店, 空工单 } = require("D:/硅基公司/员工/06.电商店铺后台专员·骆冰/专项/22.后台售后服务单漏处理检查项目/tests/夹具/十四店.cjs");
+const 根 = 造十四店();
+const 输出 = { columns: 140, rows: 50, write() {}, on() {}, removeListener() {} };
+const app = new TUI应用({ title: "x", pages: 创建页面们({ 读数据: () => 读快照(根), 读工单: 空工单, 备注根: 根 }), output: 输出 });
+app.切换页面(0);
+const 店们 = 排序店行(读快照(根));
+app.店选中 = 店们.findIndex((店) => 店.店键 === "jd3");
+app.构建帧().forEach((l,i)=>{ if(i<40) console.log(i, JSON.stringify(String(l).slice(0,120))); });

@@ -20,6 +20,11 @@ const 独立小窗 = require("./独立小窗");
 const { 单行 } = require("./文本");
 const 单据备注 = require("./单据备注");
 const { 状态色 } = require("./颜色");
+const 项详情 = require("./项详情");
+const 重跑 = require("./重跑");
+const 重跑命令 = require("./重跑命令");
+const 新鲜度引擎 = require("./新鲜度引擎");
+const 新鲜度弹窗 = require("./新鲜度弹窗");
 
 const 线 = { 横: "─", 竖: "│", 上左: "┌", 上中: "┬", 上右: "┐", 左中: "├", 中: "┼", 右中: "┤", 下左: "└", 下中: "┴", 下右: "┘" };
 
@@ -131,6 +136,67 @@ function 全行们(数) {
   return 数 && Array.isArray(数.行们) ? 数.行们 : [];
 }
 
+// 老板 2026-12-07 10:44 截图：明细页按 F5 提示「已重读」，源文件时间还是 09:15——
+//   因为 F5 原来只重读本地旧 JSON，根本没去后台拿新数据。
+// 现在分两档（命令登记表唯一真源在 tui/重跑命令.js）：
+//   · 4/5 号是 2 秒级纯接口只读（AirScript，不开浏览器）→ F5 直接后台重跑拉最新数据；
+//   · 其余项要开浏览器/登录态，F5 仍只重读本地（但把「源文件+时间」写进提示），实时重跑走 F6。
+const 秒级项 = new Set([4, 5]);
+
+/** 这一页是第几项（数据自带编号优先，其次配置里写死的） */
+function 取项编号(数, 配置) {
+  const 号 = 数 && 数.编号 !== undefined && 数.编号 !== null ? 数.编号 : 配置 && 配置.单据编号;
+  const 值 = Number(号);
+  return Number.isFinite(值) ? 值 : null;
+}
+
+/** 实时重跑：后台跑该项登记的只读命令 → 重读最新 JSON → 刷新明细页。返回 true＝按键已消费。 */
+function 实时重跑(app, 号, 项名) {
+  if (app.实时中) {
+    app.明细提示 = `正在实时拉取 ${app.实时中.名}…等它回来再按 F5`;
+    app.requestRender();
+    return true;
+  }
+  const 问题 = 重跑命令.脚本问题(号);
+  if (问题) {
+    app.明细提示 = `实时刷新不了：${问题}`;
+    app.requestRender();
+    return true;
+  }
+  app.实时中 = { 编号: 号, 名: 项名 };
+  app.明细提示 = "正在实时拉取最新数据…（后台重跑只读脚本，跑完自动刷新）";
+  app.requestRender();
+  重跑.重跑一项(号, (结果) => {
+    app.实时中 = null;
+    if (!结果 || !结果.好) {
+      app.明细提示 = 重跑.结果提示(项名, 结果);
+      app.requestRender();
+      return;
+    }
+    // 直接重读该项今天的 runtime 最新文件（唯一真源）；不走调用方可能持有的旧快照
+    let 新 = null;
+    try {
+      新 = 项详情.取详情(号);
+    } catch (错) {
+      app.明细提示 = `已重跑但重读明细失败：${(错 && 错.message) || 错}`;
+      app.requestRender();
+      return;
+    }
+    // 总看板里 取数据() 读的是 app.详情 快照，这里一并换掉；全表模式保持原样
+    const 全表开 = Boolean(app.详情全表);
+    app.详情 = 全表开 && 新.全表 ? 新.全表 : 新;
+    app.详情未完结 = 全表开 && 新.全表 ? 新 : null;
+    app.详情全表 = Boolean(全表开 && 新.全表);
+    app.选中 = 0;
+    app.单据看 = null;
+    const 源时 = 新.时间 ? new Date(新.时间).toLocaleString("sv-SE") : "";
+    const 源 = 新.文件 ? `最新源 ${新.文件}${源时 ? " " + 源时 : ""}` : `数据时间 ${源时 || "无"}`;
+    app.明细提示 = `已实时刷新：${新.标题 || 项名}（${源}）`;
+    app.requestRender();
+  });
+  return true;
+}
+
 function 造明细页(配置) {
   const { 标题, 取数据, 群通知 } = 配置;
   // issue #906：单号列按候选列名从**这份数据的列头**里认（改单表/补差表/交接表叫法不同），
@@ -141,14 +207,25 @@ function 造明细页(配置) {
     render(app) {
       const 数 = 取数据();
       const 可全表 = Boolean(数 && (数.全表 === true || 数.全表));
+      const 号 = 取项编号(数, 配置);
+      const 拿新键 = 秒级项.has(号) ? "F5 实时刷新" : "F5 重读本地　F6 实时重跑";
+      const 新鲜度行 = 号 !== null ? "  " + 新鲜度引擎.渲染新鲜度条(号, 数 && 数.时间) : "";
       if (!数 || !数.列头 || !数.列头.length) {
         const 离线 = Boolean(数 && 数.只有离线);
-        return [
+        const 空行们 = [
           "",
           "  " + 着色(标题, "brightWhite") + (离线 ? 着色("　无在线结果", 状态色.失败) : ""),
+          ...(新鲜度行 ? [新鲜度行] : []),
           "",
           "  " + 着色(数 && 数.说明 ? 数.说明 : "没有明细数据", 离线 ? 状态色.失败 : 状态色.待办),
+          "",
+          "  " + 着色(`↑↓ 选行　${拿新键}　F11/T 设自动刷新　Esc 返回`, "white"),
         ];
+        if (!app.自动刷新弹窗) return 空行们;
+        const 底 = 空行们.slice();
+        const 高 = Math.max(底.length, Number(app.contentHeight) || 0);
+        while (底.length < 高) 底.push("");
+        return 叠加弹窗(底, 新鲜度弹窗.画(app.自动刷新弹窗, app.columns), app.columns);
       }
       const 定义 = 数.列头.map((h) => h.宽 || 10);
       const 列宽们 = 算列宽(定义, app.columns);
@@ -158,15 +235,16 @@ function 造明细页(配置) {
       行.push("  " + 着色(标题, "brightWhite") + 着色(`　${计数}`, "white"));
       if (数.文件) {
         行.push("  " + 着色(`源：${数.文件}${数.时间 ? "　" + 数.时间.toLocaleString("sv-SE") : ""}`, "white"));
-      } else {
-        行.push("");
       }
+      if (新鲜度行) 行.push(新鲜度行);
       if (数.来源注) {
         // issue #898：表/读表通道不写出来，离线测试数据会被当成在线结果看。
         行.push("  " + 着色(`数据口径　${数.来源注}`, 数.来源警告 ? "brightYellow" : "white"));
       }
       let 通知文案 = "";
       let 通知好 = false;
+      let 通知标 = "群通知";
+      let 通知中性 = false;
       if (typeof 群通知 === "function") {
         // 老板 2026-12-02 14:5x：「改单表 2 单，页面上没看到群里通知售前处理」
         // 通知记录只认发消息台账（退出码 0 才算发成功），没发就直说没发。
@@ -175,13 +253,17 @@ function 造明细页(配置) {
           const 得 = 群通知(数);
           通知文案 = 得 && 得.文 ? 得.文 : "";
           通知好 = Boolean(得 && 得.好);
+          // 2026-12-07：补差表按红线「只报老板」不查发消息台账，只需一句口径说明：
+          //   标为空就不拼「群通知」四字，中性＝白字，不亮红让人以为漏发了。
+          if (得 && typeof 得.标 === "string") 通知标 = 得.标;
+          通知中性 = Boolean(得 && 得.中性);
         } catch (错) {
           通知文案 = "群通知状态读不到：" + ((错 && 错.message) || 错);
         }
         if (通知文案) {
           // 0 行时这条只是“上一轮通知过”的交代，不需要红字报警。
-          const 色 = 数.行们.length === 0 ? "white" : 通知好 ? "brightGreen" : "brightRed";
-          行.push("  " + 着色("群通知　" + 通知文案, 色));
+          const 色 = 通知中性 ? "white" : 全行们(数).length === 0 ? "white" : 通知好 ? "brightGreen" : "brightRed";
+          行.push("  " + 着色((通知标 ? 通知标 + "　" : "") + 通知文案, 色));
         }
       }
       // 表格边框/表头先画；分段标题插在行之间（3/4 号：待处理 + 全量镜像）。
@@ -285,14 +367,18 @@ function 造明细页(配置) {
       }
       if (app.明细提示) 行.push("  " + 着色(截断(String(app.明细提示), Math.max(20, app.columns - 4)), /失败|没存上|写不了|错/.test(String(app.明细提示)) ? 状态色.失败 : 状态色.完成));
       const 全表提示 = 可全表 ? `　Tab ${数.全表 === true ? "未完结" : "全表"}` : "";
-      行.push("  " + 着色(`↑↓ 选行　PgUp/PgDn 翻页　F5 重读${单号列 >= 0 ? "　F2 写备注　F3 看往来　F10 清备注" : ""}${全表提示}　Esc 返回`, "white"));
-      // 写单据备注弹窗：盖在本页内容上（#911，跟总看板同一套引擎）。
-      //   先按内容区高度补空行再叠加，弹窗才在屏幕中间，不会因为本页行数少而贴在顶上。
-      if (!app.单据写) return 行;
+      行.push("  " + 着色(`↑↓ 选行　PgUp/PgDn 翻页　${拿新键}　F11/T 设自动刷新${单号列 >= 0 ? "　F2 写备注　F3 看往来　F10 清备注" : ""}${全表提示}　Esc 返回`, "white"));
+      // 写单据备注弹窗或自动刷新设置弹窗：盖在本页内容上。
+      const 盖层 = app.自动刷新弹窗
+        ? 新鲜度弹窗.画(app.自动刷新弹窗, app.columns)
+        : app.单据写
+          ? 画单据写(app)
+          : null;
+      if (!盖层) return 行;
       const 底 = 行.slice();
       const 高 = Math.max(底.length, Number(app.contentHeight) || 0);
       while (底.length < 高) 底.push("");
-      return 叠加弹窗(底, 画单据写(app), app.columns);
+      return 叠加弹窗(底, 盖层, app.columns);
     },
     handleKey(键, app) {
       const 数 = 取数据();
@@ -319,6 +405,15 @@ function 造明细页(配置) {
       const 平行们 = 全行们(数);
       const 总 = 平行们.length;
       const 步 = Math.max(3, app.contentHeight - 7);
+
+      // 自动刷新设置弹窗：键盘全归它
+      if (app.自动刷新弹窗) {
+        const 果 = 新鲜度弹窗.处理键(键, app.自动刷新弹窗);
+        if (果.关了) app.自动刷新弹窗 = null;
+        if (果.提示 !== undefined) app.明细提示 = 果.提示;
+        app.requestRender();
+        return true;
+      }
 
       // 写单据备注弹窗开着：键盘全归它（#911）
       if (app.单据写) {
@@ -413,11 +508,26 @@ function 造明细页(配置) {
         app.requestRender();
         return true;
       }
-      if (键 === "f5" || 键 === "r") {
-        app.选中 = 0;
+      const 号 = 取项编号(数, 配置);
+      const 项名 = (数 && 数.标题) || 标题;
+      if ((键 === "f11" || 键 === "t" || 键 === "T") && 号 !== null) {
+        app.自动刷新弹窗 = 新鲜度弹窗.开({ 编号: 号, 项名 });
         app.requestRender();
         return true;
       }
+      if (键 === "f5" || 键 === "r") {
+        if (号 !== null) 新鲜度引擎.记已触发(号);
+        // 4/5 号：F5 就是实时刷新（老板要的「按一下就拿到最新」，不用记第二个键）
+        if (秒级项.has(号)) return 实时重跑(app, 号, 项名);
+        // 其余项：本地重读可以，但必须把「重读的是哪份文件」说清楚，别再让人以为去后台抓了新的
+        app.选中 = 0;
+        app.单据看 = null;
+        const 时 = 数 && 数.时间 ? new Date(数.时间).toLocaleString("sv-SE") : "无";
+        app.明细提示 = `已重读本地：${项名}（源 ${(数 && 数.文件) || "无"} ${时}）——要抓后台最新数据按 F6`;
+        app.requestRender();
+        return true;
+      }
+      if (键 === "f6") return 实时重跑(app, 号, 项名);
       return false;
     },
   };

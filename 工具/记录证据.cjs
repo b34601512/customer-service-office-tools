@@ -19,14 +19,44 @@
  *   node 工具/记录证据.cjs --项 4 --结果 "0 条"                       # 0 条也要留证，这正是「0 条也得留痕」那条规矩
  *   node 工具/记录证据.cjs --查                                        # 看今天已经记了哪几项
  *
- * 只写本仓 `记录/巡检/证据/`，不碰别家项目。
+ * 只写本仓 `记录/巡检/证据/`，不碰别家项目；写完顺手后台跑一次 `巡检单.cjs --查` 刷新机器核验快照。
  */
 
 const fs = require("node:fs");
 const path = require("node:path");
+const { spawn } = require("node:child_process");
 
 const 家 = path.resolve(__dirname, "..");
 const 证据根 = path.join(家, "记录", "巡检", "证据");
+const 巡检单脚本 = path.join(家, "工具", "巡检单.cjs");
+
+// 证据一落盘就让机器核验快照跟上（老板 2026-12-07 09:13：看板要能自动更新，不等人手敲 --查）。
+//   看板顶部「机器核过 N 项」读的是 记录/核验-<日期>.json，而它只有 `巡检单.cjs --查` 会写。
+//   纪律：①异步、windowsHide、stdio 丢弃，跑坏了也不影响这行证据的退出码；
+//        ②一次只放一个（批量落证据时不叠一堆进程）；
+//        ③给子进程置环境变量，子进程里再记证据时不再套一层（防递归）。
+let 刷新中 = false;
+function 刷核验快照() {
+  if (刷新中 || process.env.PI_证据刷新中 === "1" || process.env.PI_不刷核验 === "1") return;
+  if (!fs.existsSync(巡检单脚本)) return;
+  刷新中 = true;
+  try {
+    const 子 = spawn(process.execPath, [巡检单脚本, "--查"], {
+      stdio: "ignore",
+      windowsHide: true,
+      // detached：CLI 写完证据往往立刻退出；不 detached 时父进程先走，子进程根本来不及起来（实测）
+      detached: true,
+      env: { ...process.env, PI_证据刷新中: "1" },
+    });
+    子.on("error", () => {});
+    子.on("close", () => {
+      刷新中 = false;
+    });
+    子.unref();
+  } catch {
+    刷新中 = false;
+  }
+}
 
 function 本地日() {
   const d = new Date();
@@ -93,6 +123,8 @@ function 记一条({ 编号, 日期 = 本地日(), 结果, 明细, 去向, 证�
     退出码: 退出码 === undefined || 退出码 === "" ? null : Number(退出码),
   };
   fs.writeFileSync(p, JSON.stringify(记, null, 1) + "\n", "utf8");
+  // 只有记「今天」的证据才刷今天的核验快照；补记历史日期不去动今天的界面数字。
+  if (日期 === 本地日()) 刷核验快照();
   return { 路径: p, 记 };
 }
 

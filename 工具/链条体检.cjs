@@ -257,8 +257,14 @@ try {
   if (头数 !== 解析.length) throw new Error(`头部说 ${头数} 条，实际解析到 ${解析.length} 条（输出格式变了？）`);
   环条 = 解析;
 } catch (e) {
-  行.push(`现役定时  ✗ 环.cjs 列 跑不起来/解析失败（${e.message}）`);
-  问题.push(`现役定时判不了：${e.message}`);
+  // 2026-12-08：环.cjs 已退役，定时改由会话内 Loop 管理（LoopList 是唯一现查入口）。
+  // 文件不在＝工具换代，不是链条坏；只有「文件还在但跑不起来」才判坏。
+  if (/Cannot find module .*环\.cjs/.test(e.message)) {
+    行.push('现役定时  △ 环.cjs 已退役（定时改由会话内 Loop 管理；用 LoopList 核对，白名单见 boot-prompt 第二节）');
+  } else {
+    行.push(`现役定时  ✗ 环.cjs 列 跑不起来/解析失败（${e.message}）`);
+    问题.push(`现役定时判不了：${e.message}`);
+  }
 }
 
 if (环条 !== null) {

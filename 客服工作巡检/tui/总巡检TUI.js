@@ -33,9 +33,13 @@ const 独立小窗 = require("./独立小窗");
 const { 单行 } = require("./文本");
 const 重跑 = require("./重跑");
 const 重跑命令 = require("./重跑命令");
+const 新鲜度引擎 = require("./新鲜度引擎");
+const 新鲜度弹窗 = require("./新鲜度弹窗");
 const { 状态色: 色板, 状态符: 符, 着色选中 } = require("./颜色");
 
 const 起TUI = "D:/桌面/木婉清/工具/起TUI.cjs";
+// 机器核验快照（记录/核验-<日期>.json）的唯一写入者；看板每 30 秒静默跑一次，不再等人手敲（2026-12-07 老板令）。
+const 巡检单工具 = path.resolve(__dirname, "..", "..", "工具", "巡检单.cjs");
 const 换行 = /\r?\n/;
 const 线 = { 横: "─", 竖: "│", 上左: "┌", 上右: "┐", 下左: "└", 下右: "┘", 上中: "┬", 下中: "┴", 左中: "├", 右中: "┤", 中: "┼" };
 
@@ -65,11 +69,12 @@ function 算列宽(总宽) {
   // issue #905（黎路遥 2026-12-04）：「待办」改叫「客服主管待办」，只说人要做的事；
   //   列头 6 个汉字＝12 格，窄了会被截成「客服主…」。这一列比原来宽 6 格，从任务列里让出来。
   const 结果 = 12; // 表头「客服主管待办」占 12 格；表体仍然只放一个数字/符号
+  const 鲜 = 14; // 表头「数据新鲜度」占 14 格（如「12秒前 ⟳5分」）
   const 格 = 3;
-  const 列数 = 4;
-  const 余 = 表格宽 - 格 * 列数 - 1 - 序 - 标 - 结果;
+  const 列数 = 5;
+  const 余 = 表格宽 - 格 * 列数 - 1 - 序 - 标 - 鲜 - 结果;
   const 名 = Math.max(20, 余);
-  return { 序, 标, 结果, 名, 列数 };
+  return { 序, 标, 鲜, 结果, 名, 列数 };
 }
 
 // 序列号就是快捷键：第 1~9 项按 1~9，第 10 项按 0，第 11 项起按 a/b/c…
@@ -365,8 +370,12 @@ const 群通知 = require("./群通知");
 // 注意：第 6 项「交接跟进表」永不通知客服（只报老板），不挂群通知。
 const 群通知表 = {
   3: ["ERP", "售后群"],
-  4: ["补差表", "售后群"],
   5: ["改单表", "售前群"],
+};
+// 2026-12-07 老板截图：补差表师父页亮红「群通知 今天没发」是误导——
+//   按 AGENTS.md 红线，补差表永不通知客服、不发群，只报老板本人。不查发消息台账，只写口径。
+const 只报老板表 = {
+  4: "补差表只报老板本人：永不发群、不通知客服",
 };
 const 明细页缓存 = new Map();
 
@@ -385,19 +394,21 @@ function 取明细页(app, 详情) {
         单据编号: 详情.编号,
         // 动态取 app.详情：详情页按 r/总览按 R 重读后，页面拿到的是新数据，不是打开时那份快照
         取数据: () => app.详情 || 详情,
-        群通知: 群通知表[Number(详情.编号)]
-          ? (数) => {
-              const [词, 群] = 群通知表[Number(详情.编号)];
-              const 得 = 群通知.查(词, 群);
-              return {
-                文: 群通知.文案从查(得, 群, {
-                  数据时间: 数 && 数.时间,
-                  行数: 数 && Array.isArray(数.行们) ? 数.行们.length : undefined,
-                }),
-                好: 得.已发,
-              };
-            }
-          : undefined,
+        群通知: 只报老板表[Number(详情.编号)]
+          ? () => ({ 文: 只报老板表[Number(详情.编号)], 好: true, 中性: true, 标: "" })
+          : 群通知表[Number(详情.编号)]
+            ? (数) => {
+                const [词, 群] = 群通知表[Number(详情.编号)];
+                const 得 = 群通知.查(词, 群);
+                return {
+                  文: 群通知.文案从查(得, 群, {
+                    数据时间: 数 && 数.时间,
+                    行数: 数 && Array.isArray(数.行们) ? 数.行们.length : undefined,
+                  }),
+                  好: 得.已发,
+                };
+              }
+            : undefined,
       }),
     );
   }
@@ -483,10 +494,12 @@ function 造清单页() {
       if (app.相位 === undefined) app.相位 = 0;
       预热(app);
       启定时刷新(app);
+      // 打开时今天还没核验快照（顶部会显示「机器还没核」）：后台静默补跑一次，回来重绘。
+      if (!app.总览 || !app.总览.统计 || !app.总览.统计.核验) 后台核验(app);
     },
     footer(app) {
       if (app && app.接待量视) return 接待量页.页脚(app);
-      return "↑↓ 选任务　回车/F4 进界面或明细　F6 重跑　F7 要我做　F8 处理完了　F2 写备注　F3 看备注　F10 清备注　F9 接待量　Esc 返回　F5 重读　Ctrl+C 退出";
+      return "↑↓ 选任务　回车/F4 进界面或明细　F5 重读　F6 重跑　F11/T 设自动刷新　F7 要我做　F8 处理完了　F2 写备注　F3 看备注　F9 接待量　Ctrl+C 退出";
     },
     render(app) {
       // #896：接待量四路页是整页视图，按 t 进、Esc 回；它自己不再走清单/详情的渲染。
@@ -495,7 +508,7 @@ function 造清单页() {
       const 总览 = app.总览 || 读总览();
       const 统 = 总览.统计;
       const 宽 = 算列宽(app.columns);
-      const 列宽们 = [宽.序, 宽.标, 宽.名, 宽.结果];
+      const 列宽们 = [宽.序, 宽.标, 宽.名, 宽.鲜, 宽.结果];
       const 选中 = Math.min(app.选中 || 0, Math.max(0, 总览.明细.length - 1));
       const 现在 = Date.now();
 
@@ -503,6 +516,7 @@ function 造清单页() {
         { 文: "序列号", 对齐: "center" },
         { 文: "程序跑完", 对齐: "center" },
         { 文: "任务" },
+        { 文: "数据新鲜度", 对齐: "center" },
         { 文: "客服主管待办", 对齐: "center" },
       ];
 
@@ -531,7 +545,7 @@ function 造清单页() {
           const 文 = (进度 && 进度.文) || (项.完 ? "完成" : 项.进行中 ? "进行中" : "未跑");
           // 行内进度条已砍（每行几乎都满格，看不出差别）；进度文字留在任务名后面，灰字，信息不丢
           const 单元们 = [
-            { 文: 项按键(序), 对齐: "center", 色: "brightWhite" },
+            { 文: String(序 + 1), 对齐: "center", 色: "brightWhite" },
             状态格(项, 进度),
             {
               段: [
@@ -543,6 +557,7 @@ function 造清单页() {
             },
             待办格(项, 进度, 文),
           ];
+          单元们.splice(3, 0, 新鲜度引擎.渲染清单格(项.编号, 现在));
           表体.push({ 类型: "数据", 序, 单元们 });
         }
         表体.push({ 类型: "线", 文本: "  " + 横线(列宽们, 线.下左, 线.下中, 线.下右) });
@@ -649,7 +664,7 @@ function 造清单页() {
       if (当前) {
         const 界面 = 取界面(当前.编号);
         const 当前进度 = 取进度(当前.编号);
-        const 左 = `序列号 ${项按键(选中)} · ${当前.名}`;
+        const 左 = `序列号 ${选中 + 1} · ${当前.名}`;
         const 跳转 = 界面
           ? ["brightCyan", `回车 → ${界面.名}（明细在里面）`]
           : ["brightYellow", "回车 → 没有独立界面（结果只落巡检单）"];
@@ -675,10 +690,18 @@ function 造清单页() {
           "  " + 着色(适配宽度(app.提示, Math.max(20, app.columns - 4)), /✗|✕|拦住|失败|没认出来|没有独立/.test(app.提示) ? 色板.待办 : 色板.完成),
         );
       }
+      if (app.自动刷新弹窗) return 叠加弹窗(行, 新鲜度弹窗.画(app.自动刷新弹窗, app.columns), app.columns);
       if (app.弹窗) return 叠加弹窗(行, 画备注弹窗(app, app.columns), app.columns);
       return 行;
     },
     handleKey(键, app) {
+      if (app.自动刷新弹窗) {
+        const 果 = 新鲜度弹窗.处理键(键, app.自动刷新弹窗);
+        if (果.关了) app.自动刷新弹窗 = null;
+        if (果.提示 !== undefined) app.提示 = 果.提示;
+        app.requestRender();
+        return true;
+      }
       // 备注弹窗打开时，只认这几个键，别的键都不动（别让 ↓ 之类穿透到背后的清单）
       if (app.弹窗) {
         // 写模式（n 进来的）：键盘全归弹窗，别漏到底层清单
@@ -725,8 +748,8 @@ function 造清单页() {
       //   能在详情页按到的键到此为止，不往下漏（免得误开窗、误改清单选中）。
       if (app.详情) {
         const 页 = 取明细页(app, app.详情);
-        // 写单据备注弹窗开着：键盘全归弹窗（Esc 是取消编辑，不是退出详情）#911
-        if (app.单据写) {
+        // 写单据备注弹窗或自动刷新设置弹窗开着：键盘全归弹窗
+        if (app.单据写 || app.自动刷新弹窗) {
           页.handleKey(键, app);
           app.requestRender();
           return true;
@@ -743,13 +766,11 @@ function 造清单页() {
           return true;
         }
         if (键 === "f5" || 键 === "r") {
-          // 重读这一项今天的 runtime（只这一项），行号回到第一行
-          app.详情 = 取详情(app.详情.编号);
-          app.详情未完结 = null;
-          app.详情全表 = false;
+          // 2026-12-07 老板截图：在这里自己重读 app.详情 只会把旧快照再读一遍，
+          //   页面提示「已重读」而源文件还是 09:15。重读/实时刷新统一交给明细页：
+          //   4/5 号 F5＝后台实时拉取最新数据，其余项 F5＝重读本地并写清源文件（F6 才是实时重跑）。
           清一项缓存(app.详情.编号);
-          app.选中 = 0;
-          app.明细提示 = `已重读：${app.详情.标题}`;
+          页.handleKey(键, app);
           app.requestRender();
           return true;
         }
@@ -764,6 +785,13 @@ function 造清单页() {
       if (键 === "up" || 键 === "down") {
         app.选中 = ((app.选中 || 0) + (键 === "down" ? 1 : -1) + 共) % 共;
         app.提示 = "";
+        app.requestRender();
+        return true;
+      }
+      if (键 === "f11" || 键 === "t" || 键 === "T") {
+        const 项 = 总览.明细[app.选中 || 0];
+        if (!项) return true;
+        app.自动刷新弹窗 = 新鲜度弹窗.开({ 编号: 项.编号, 项名: 项.名 });
         app.requestRender();
         return true;
       }
@@ -906,9 +934,41 @@ function 预热(app) {
   刷新_1号(() => app.requestRender && app.requestRender());
 }
 
+// 后台核验：`巡检单.cjs --查` 扫进程/文件，几秒才回来，一律异步跑，绝不在渲染里等。
+//   重入锁 app.刷新中：一次没回来之前不再起第二个（30 秒定时可能比它快）。
+//   回来时只更新数据；用户正在写备注/单据备注就不重绘，避免闪屏和打断中文输入法。
+function 后台核验(app) {
+  // 离屏/单测的 app 输出不是真终端（或没在跑）：不在这里起真核验，免得拖慢测试、留残进程。
+  if (!app || !app.running || app.output !== process.stdout) return;
+  if (app.刷新中) return;
+  app.刷新中 = true;
+  let 收过 = false;
+  const 收 = () => {
+    if (收过) return;
+    收过 = true;
+    app.刷新中 = false;
+    app.核验子进程 = null;
+    if (!app.running) return;
+    if ((app.弹窗 && app.弹窗.种 === "写") || app.单据写) return;
+    app.总览 = 读总览();
+    清缓存();
+    if (app.requestRender) app.requestRender();
+  };
+  try {
+    const 子 = spawn(process.execPath, [巡检单工具, "--查"], { stdio: "ignore", windowsHide: true });
+    app.核验子进程 = 子;
+    子.on("error", 收);
+    子.on("close", 收);
+  } catch {
+    收();
+  }
+}
+
 // 定时刷新：巡检在跑时不用手动按 r（老板 2026-12-02：「总览页面能否定期刷新下」）
 // 20 秒只重读巡检单（纯文件读，毫秒级，不卡界面）。
 const 刷新秒 = 20;
+// 机器核验快照 30 秒自动补一枪（老板 2026-12-07 09:13：「总览 TUI 要能自动更新进度」）。
+const 核验刷新秒 = 30;
 function 启定时刷新(app) {
   if (app.刷新定时器) return;
   app.刷新定时器 = setInterval(() => {
@@ -952,6 +1012,73 @@ function 启定时刷新(app) {
     app.requestRender();
   }, 刷新秒 * 1000);
   if (app.刷新定时器.unref) app.刷新定时器.unref();
+
+  // 30 秒静默补核验（与上面 20 秒纯文件重读分开：这一条真起子进程扫进程/文件，慢，必须锁）。
+  //   用户不在输入态才跑；正在写备注就跳过这一轮，下一轮再来。
+  app.核验定时器 = setInterval(() => {
+    if (!app.running) return;
+    if ((app.弹窗 && app.弹窗.种 === "写") || app.单据写) return;
+    后台核验(app);
+  }, 核验刷新秒 * 1000);
+  if (app.核验定时器.unref) app.核验定时器.unref();
+
+  // 1 秒轻量新鲜度刷新 + 到期自动刷新调度（只在非输入弹窗时重绘；到期每次只跑 1 项，不抢锁）。
+  app.新鲜度定时器 = setInterval(() => {
+    if (!app.running || app.output !== process.stdout) return;
+    if ((app.弹窗 && app.弹窗.种 === "写") || app.单据写 || app.自动刷新弹窗 || app.接待量视) return;
+    const 总览 = app.总览 || 读总览();
+    const 编号们 = (总览.明细 || []).map((x) => x.编号);
+    const 到期号 = !app.重跑中 && !app.实时中 ? 新鲜度引擎.检查到期自动刷新(编号们) : null;
+    if (到期号 !== null) {
+      const 项 = (总览.明细 || []).find((x) => Number(x.编号) === 到期号);
+      const 项名 = (项 && 项.名) || `#${到期号}`;
+      app.重跑中 = { 编号: 到期号, 名: 项名 };
+      新鲜度引擎.执行刷新(到期号, (结果) => {
+        app.重跑中 = null;
+        if (!app.running) return;
+        app.总览 = 读总览();
+        if (app.详情 && Number(app.详情.编号) === 到期号) {
+          try {
+            const 新 = 取详情(到期号);
+            if (新) app.详情 = app.详情全表 && 新.全表 ? 新.全表 : 新;
+          } catch {
+            /* 忽略重读细节异常 */
+          }
+        }
+        const 时 = new Date().toLocaleTimeString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false });
+        if (结果 && 结果.好) {
+          app.提示 = `自动刷新完成：${项名}（${时}）`;
+        } else {
+          app.提示 = `自动刷新失败：${项名}`;
+        }
+        if (app.requestRender) app.requestRender();
+      });
+    }
+    if (app.requestRender) app.requestRender();
+  }, 1000);
+  if (app.新鲜度定时器.unref) app.新鲜度定时器.unref();
+}
+
+// 退出 TUI 时收干净：三个定时器 + 还没跑完的核验子进程（Ctrl+C 在 raw mode 下是按键，
+//   由 主程序 的 onExitRequest 接到这里；窗口直接关掉则进程整体结束，同样不留后台）。
+function 停定时刷新(app) {
+  if (!app) return;
+  for (const 键 of ["刷新定时器", "核验定时器", "新鲜度定时器"]) {
+    if (app[键]) {
+      clearInterval(app[键]);
+      app[键] = null;
+    }
+  }
+  const 子 = app.核验子进程;
+  app.核验子进程 = null;
+  app.刷新中 = false;
+  if (子 && !子.killed) {
+    try {
+      子.kill();
+    } catch {
+      /* 已经退出的子进程再 kill 会抛，忽略 */
+    }
+  }
 }
 
 function 主程序() {
@@ -959,6 +1086,12 @@ function 主程序() {
     title: "客服工作巡检",
     pages: [造清单页()],
     statusBarProvider: () => [`${今天()}　客服总指挥部：各项状态＋进度，明细在各专项 TUI`, ``],
+    // Ctrl+C（raw mode 下是按键不是信号）统一走这里：先清定时器、杀掉没跑完的 --查，再退。
+    onExitRequest: () => {
+      停定时刷新(app);
+      app.stop();
+      process.exit(0);
+    },
   });
   // 粘贴整段进备注框（bracketed paste）；不然多行中文会被框架拆成一个个 Enter
   粘贴.装(app);
