@@ -6,6 +6,7 @@ const path = require("node:path");
 const test = require("node:test");
 
 const 引擎 = require("../tui/新鲜度引擎");
+const 检测 = require("../tui/检测");
 const 弹窗 = require("../tui/新鲜度弹窗");
 const { 造清单页, 算列宽 } = require("../tui/总巡检TUI");
 
@@ -73,6 +74,33 @@ test("自动刷新设置弹窗按键与保存", () => {
     if (prev === undefined) delete process.env.FRESHNESS_CONFIG_PATH;
     else process.env.FRESHNESS_CONFIG_PATH = prev;
     if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
+  }
+});
+
+test("#926 扫描快照缓存：清缓存() 前不重扫目录、清后见新 mtime（写备注时渲染不做 IO）", () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "freshness-scan-"));
+  const tmpFile = path.join(tmpDir, "产物.json");
+  const tmpCfg = path.join(tmpDir, "cfg.json");
+  fs.writeFileSync(tmpFile, "{}", "utf8");
+  const t1 = new Date(1_700_000_000_000);
+  fs.utimesSync(tmpFile, t1, t1);
+  检测.判据[999] = { 名: "量测项", 文件: [tmpDir], 有效期分钟: 30 };
+  try {
+    引擎.清缓存();
+    const a = 引擎.算新鲜度(999, null, t1.getTime() + 60_000, tmpCfg);
+    assert.equal(a.lastUpdatedMs, t1.getTime());
+    // 文件变新：不清缓存时渲染仍用快照（不再每帧 stat）；清缓存后才见新值
+    const t2 = new Date(t1.getTime() + 3_600_000);
+    fs.utimesSync(tmpFile, t2, t2);
+    const b = 引擎.算新鲜度(999, null, t2.getTime() + 60_000, tmpCfg);
+    assert.equal(b.lastUpdatedMs, t1.getTime(), "清缓存前应仍是快照 mtime");
+    引擎.清缓存();
+    const c = 引擎.算新鲜度(999, null, t2.getTime() + 60_000, tmpCfg);
+    assert.equal(c.lastUpdatedMs, t2.getTime(), "清缓存后应看到新 mtime");
+  } finally {
+    delete 检测.判据[999];
+    引擎.清缓存();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
 

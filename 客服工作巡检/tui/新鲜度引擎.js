@@ -12,6 +12,19 @@ const { 清一项缓存 } = require("./进度");
 const 项目根 = path.resolve(__dirname, "..");
 const 默认配置路径 = path.join(项目根, "runtime", "新鲜度配置.json");
 
+// 扫描/配置缓存（#926 写备注卡顿的根源修复）：渲染只读快照，绝不在渲染里扫目录。
+//   量测原文（2026-12-10）：渲染清单格每项都调 取数据时间Ms → 递归 stat 目录树（约 6000 次 stat/帧，整帧 ≈650ms）；
+//   写备注时每敲一字整帧重绘一次，体感即「备注非常卡」。数据层（读/取/设）本身只有 1~5ms，不是它。
+//   和 进度.js 同一节拍：缓存由调用方在刷新点统一清（总看板 20 秒定时、F5 重读、重跑完成），
+//   年龄文本仍按「现在 − 缓存里的 mtime」实时算，不会冻结；外部跑批出的新文件最迟 20 秒后反映，
+//   和进度列现有更新节拍一致。备注数据真源（单据备注.js/备注引擎.cjs）一个字不动。
+const 扫描缓存 = new Map(); // 顶层路径 -> 最新 mtimeMs
+const 配置缓存 = new Map(); // 配置路径 -> 配置对象
+function 清缓存() {
+  扫描缓存.clear();
+  配置缓存.clear();
+}
+
 // 内存态：记录各子项目最近一次主动/自动触发刷新的时间戳（毫秒）
 const 最近触发 = new Map();
 
@@ -21,18 +34,21 @@ function 配置路径(自定义路径) {
 
 function 读配置(文件路径) {
   const p = 配置路径(文件路径);
+  if (配置缓存.has(p)) return 配置缓存.get(p);
+  let 原 = {};
   try {
-    const 原 = JSON.parse(fs.readFileSync(p, "utf8"));
-    return 原 && typeof 原 === "object" ? 原 : {};
-  } catch {
-    return {};
-  }
+    const parsed = JSON.parse(fs.readFileSync(p, "utf8"));
+    原 = parsed && typeof parsed === "object" ? parsed : {};
+  } catch {}
+  配置缓存.set(p, 原);
+  return 原;
 }
 
 function 存配置(配置, 文件路径) {
   const p = 配置路径(文件路径);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   fs.writeFileSync(p, JSON.stringify(配置, null, 2) + "\n", "utf8");
+  配置缓存.set(p, 配置);
   return p;
 }
 
@@ -109,7 +125,7 @@ function 设自动刷新(编号, 秒数, 文件路径) {
   return 全[键];
 }
 
-function 扫最新文件时间Ms(目标路径, 深度 = 0) {
+function 扫内部(目标路径, 深度 = 0) {
   try {
     const st = fs.statSync(目标路径);
     if (st.isFile()) return st.mtimeMs;
@@ -117,7 +133,7 @@ function 扫最新文件时间Ms(目标路径, 深度 = 0) {
       let 最大 = 0;
       for (const 名 of fs.readdirSync(目标路径)) {
         const 全 = path.join(目标路径, 名);
-        const t = 扫最新文件时间Ms(全, 深度 + 1);
+        const t = 扫内部(全, 深度 + 1);
         if (t > 最大) 最大 = t;
       }
       return 最大;
@@ -126,6 +142,15 @@ function 扫最新文件时间Ms(目标路径, 深度 = 0) {
     return 0;
   }
   return 0;
+}
+
+/** 顶层路径才走缓存（渲染路径）；递归内部直调 扫内部。缓存由 清缓存() 在刷新点统一失效。 */
+function 扫最新文件时间Ms(目标路径, 深度 = 0) {
+  if (深度 > 0) return 扫内部(目标路径, 深度);
+  if (扫描缓存.has(目标路径)) return 扫描缓存.get(目标路径);
+  const t = 扫内部(目标路径, 0);
+  扫描缓存.set(目标路径, t);
+  return t;
 }
 
 /** 实时读取某项最新数据时间戳（毫秒）；优先读 检测.js 判据产物，其次备选时间 */
@@ -281,6 +306,7 @@ function 执行刷新(编号, 回调) {
 
 module.exports = {
   配置路径,
+  清缓存,
   读配置,
   存配置,
   解析时长输入,
