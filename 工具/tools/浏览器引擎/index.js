@@ -62,7 +62,7 @@ async function probeDebugPort(port) {
 function portUsesProfileDir(port, profileDir) {
   const script = [
     "$exp = $env:WO_EXPECT_DIR",
-    "$hit = Get-CimInstance Win32_Process -Filter \"Name='chrome.exe'\" |",
+    "$hit = Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='msedge.exe'\" |",
     `  Where-Object { $_.CommandLine -match '--remote-debugging-port=${port}(\\s|$)' } |`,
     "  Where-Object { $_.CommandLine -match '--user-data-dir=\"?([^\"]+?)\"?(?:\\s|$)' -and $matches[1].TrimEnd([char]92) -ieq $exp.TrimEnd([char]92) } |",
     "  Select-Object -First 1",

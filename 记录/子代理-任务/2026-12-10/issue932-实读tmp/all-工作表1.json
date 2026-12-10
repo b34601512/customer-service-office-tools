@@ -1,0 +1,19 @@
+{
+  "sheetName": "工作表1",
+  "sheetNames": [
+    "工作表1"
+  ],
+  "matrix": [
+    []
+  ],
+  "range": {
+    "firstRow": 1,
+    "lastRow": 1,
+    "colFrom": 1,
+    "colTo": 1
+  },
+  "totalRowCount": 1,
+  "columnCount": 0,
+  "truncated": false,
+  "columnCapped": false
+}

@@ -11,6 +11,7 @@ const 共享 = "D:/硅基公司/共享/工具/tui";
 const { TUI应用 } = require(path.join(共享, "tuiApp.js"));
 const TUI = require("../tui/总巡检TUI");
 const 读巡检单 = require("../tui/读巡检单");
+const 项详情 = require("../tui/项详情");
 
 const 去色 = (文本) => String(文本).replace(/\x1b\[[0-9;]*m/g, "");
 
@@ -48,18 +49,30 @@ function 反色行(app) {
   return "";
 }
 
-function 进第6项(app) {
-  const 序 = app.总览.明细.findIndex((x) => x.编号 === 6);
-  assert.ok(序 >= 0, "样例清单里没有第 6 项");
-  app.选中 = 序;
-  app.分发按键("enter");
-  assert.ok(app.详情, "回车没进详情页");
+// 抽样项说明：原以编号 6（交接跟进表）为有数据详情页样本；2026-12-10 老板令删 3/4/5/6 镜像详情页后
+//   改以 17 号天猫申诉为样本；同日删17棒后总看板首页回车也不再进任何订单级详情页（17 给金山提示，
+//   由 删17详情页.test.js 钉死）。本套测的是明细页通用键盘（#902(c) ↑↓/翻页/Esc/r，独立明细窗仍在用），
+//   故下面直把 17 号详情数据注入 app.详情（字段与总巡检TUI.进详情 同一套），不再伪装成「回车进详情」。
+function 进第17项(app) {
+  const 序 = app.总览.明细.findIndex((x) => x.编号 === 17);
+  assert.ok(序 >= 0, "样例清单里没有第 17 项");
+  app.详情 = 项详情.取详情(17);
+  app.详情未完结 = null;
+  app.详情全表 = false;
+  app.清单选中 = 序;
+  app.选中 = 0;
+  app.详情滚动 = 0;
+  app.单据看 = null;
+  app.单据写 = null;
+  app.提示 = "";
+  assert.ok(app.详情, "直入17号详情数据失败");
+  assert.ok(app.详情.行们 && app.详情.行们.length > 1, "17 号详情没有多行数据，键盘回归样本失效（今日复查报告不在？）");
   return 序;
 }
 
 test("#902(c) 详情页 ↓ 真的改选中行（不是只改了个没人读的变量）", () => {
   const app = 起应用();
-  const 序 = 进第6项(app);
+  const 序 = 进第17项(app);
   assert.equal(app.选中, 0, "进详情后行号应从第一行开始");
 
   const 第一行 = app.详情.行们[0][2];
@@ -79,7 +92,7 @@ test("#902(c) 详情页 ↓ 真的改选中行（不是只改了个没人读的�
 
 test("#902(c) 到顶到底不越界、不崩", () => {
   const app = 起应用();
-  进第6项(app);
+  进第17项(app);
   app.分发按键("up");
   assert.equal(app.选中, 0, "第一行再按 ↑ 越界了");
 
@@ -91,7 +104,7 @@ test("#902(c) 到顶到底不越界、不崩", () => {
 
 test("#902(c) PgUp/PgDn 翻页：一次走多行，也夹在范围内", () => {
   const app = 起应用();
-  进第6项(app);
+  进第17项(app);
   app.分发按键("pagedown");
   assert.ok(app.选中 > 1, `PgDn 没翻页：选中=${app.选中}`);
   const 翻页后 = app.选中;
@@ -103,7 +116,7 @@ test("#902(c) PgUp/PgDn 翻页：一次走多行，也夹在范围内", () => {
 
 test("#902(c) 真实字节 ↑↓ 也能穿透（不是只调函数）", async () => {
   const app = 起应用();
-  进第6项(app);
+  进第17项(app);
   app.消费输入(Buffer.from(`${String.fromCharCode(27)}[B`, "latin1"));
   await new Promise((r) => setImmediate(r));
   assert.equal(app.选中, 1, "↓ 的转义序列在详情页没被认出来");
@@ -114,7 +127,7 @@ test("#902(c) 真实字节 ↑↓ 也能穿透（不是只调函数）", async (
 
 test("#902(c) Esc 回清单：选中项回到进详情前那一项，不留脏状态", () => {
   const app = 起应用();
-  const 序 = 进第6项(app);
+  const 序 = 进第17项(app);
   for (let i = 0; i < 3; i += 1) app.分发按键("down");
   app.分发按键("escape");
   assert.equal(app.详情, null, "Esc 没退出详情页");
@@ -124,7 +137,7 @@ test("#902(c) Esc 回清单：选中项回到进详情前那一项，不留脏�
 
 test("#902(c) 详情页按 r：重读这一项今天的数据，行号回第一行", () => {
   const app = 起应用();
-  进第6项(app);
+  进第17项(app);
   app.分发按键("down");
   assert.equal(app.选中, 1);
   app.分发按键("r");

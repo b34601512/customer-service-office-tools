@@ -3,6 +3,9 @@
 //   ① 字形光标/删除真的按「字」走（中文整字、emoji 不被切一半）；
 //   ② 逐字输入、左移删除、bracketed paste 三条路都能把正文原样落盘；
 //   ③ 落盘位置与字段一个字没漂，且工程里不再有任何外部编辑器入口。
+// 2026-12-10 首页项级备注已删（问题改记 GitHub issue）：②里原四条项级用例删除，
+//   改为守卫断言「首页 F2/F3/n/v/F10 无动作、渲染无残段、F7/F8/F4 照常」；
+//   粘贴与真帧样本改走明细页单据备注路径（同一套共享写弹窗引擎，仍在用）。
 // 跑：node --test 客服工作巡检/tests/备注编辑.test.js
 const test = require("node:test");
 const assert = require("node:assert");
@@ -11,7 +14,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { EventEmitter } = require("node:events");
 
-// 必须在 require 备注/单据备注 之前指临时目录（记录目录是模块加载时读的）
+// 必须在 require 单据备注 之前指临时目录（记录目录是模块加载时读的）
 const 临时根 = fs.mkdtempSync(path.join(os.tmpdir(), "备注编辑-test-"));
 process.env.XUNJIAN_RECORDS = 临时根;
 
@@ -23,7 +26,6 @@ const 项目根 = path.join(__dirname, "..");
 const 编辑 = require("../tui/编辑");
 const 写弹窗 = require("../tui/写弹窗");
 const 粘贴 = require("../tui/粘贴");
-const 备注 = require("../tui/备注");
 const 单据备注 = require("../tui/单据备注");
 const 总看板 = require("../tui/总巡检TUI");
 const { 造明细页 } = require("../tui/明细TUI");
@@ -73,7 +75,7 @@ test("#911 粘贴归一：\\r\\n、\\r 全变 \\n，正文一个字不动", () =
   assert.deepEqual(新, { 文本: "甲丙丁乙", 光标: 3 });
 });
 
-// ── ② 总看板项级备注：逐字中文 + Enter 落盘 ─────────────────────────
+// ── ② 首页项级备注已删（2026-12-10）：守卫——F2/F3 无动作、渲染无残段、F7/F8/F4 照常 ──
 function 造清单app() {
   const app = {
     选中: 0,
@@ -90,77 +92,79 @@ function 造清单app() {
   return app;
 }
 
-test("#911 项级备注：逐字打中文按 Ctrl+S，落盘正文与输入一致", () => {
+test("砍首页备注引擎：清单页 F2/F3/n/v/F10 无动作无弹窗，渲染与页脚无项级备注残段", () => {
   const 页 = 总看板.造清单页();
   const app = 造清单app();
   const 项 = app.总览.明细[0];
-  assert.ok(项, "样例清单没有可写备注的项");
-
-  assert.equal(页.handleKey("n", app), true, "n 没被清单页接住");
-  assert.ok(app.弹窗 && app.弹窗.种 === "写", "n 没打开内联写弹窗");
-  const 原文 = app.弹窗.缓冲;
-
-  for (const 字 of "货退回了没") assert.equal(页.handleKey(字, app), true);
-  assert.equal(app.弹窗.缓冲, 原文 + "货退回了没");
-
-  assert.equal(页.handleKey("ctrl-s", app), true);
-  assert.equal(app.弹窗, null, "Ctrl+S 后弹窗没关");
-  assert.match(String(app.提示), /备注已存/);
-
-  // 落盘：还在 备注-YYYY-MM-DD.json，键还是字符串编号，字段没多没少
-  const 条 = 备注.取(项.编号);
-  assert.ok(条, "项级备注没落盘");
-  assert.equal(条.文本, 原文 + "货退回了没");
-  assert.deepEqual(Object.keys(条).sort(), ["写于", "对话", "文本", "状态"].sort());
-  const 文件 = 备注.文件路径();
-  assert.equal(path.dirname(文件), 临时根, "备注没落在原来的目录");
-  assert.match(path.basename(文件), /^备注-\d{4}-\d{2}-\d{2}\.json$/);
-  const 盘 = JSON.parse(fs.readFileSync(文件, "utf8"));
-  assert.ok(Object.prototype.hasOwnProperty.call(盘, String(项.编号)), "键不是字符串编号");
+  assert.ok(项, "样例清单没有项");
+  // 直注入旧字段样本：即使数据对象还带着已删字段，渲染也不许把它画出来（防残段复活）
+  项.老板备注 = { 状态: "开", 写于: "09:00", 文本: "不应显示的项备注XYZ" };
+  const 帧文 = 页.render(app).map(去色).join("\n");
+  assert.ok(!帧文.includes("不应显示的项备注XYZ"), "任务行还画着项级备注残段");
+  assert.ok(!帧文.includes("【你的备注】"), "首页还画着老板备注段");
+  const 脚 = 去色(页.footer(app));
+  assert.ok(!脚.includes("F2 写备注") && !脚.includes("F3 看备注"), `页脚还留 F2/F3 备注文案：${脚}`);
+  assert.match(脚, /F7 要我做/);
+  assert.match(脚, /F8 处理完了/);
+  for (const 键名 of ["f2", "f3", "n", "v", "f10"]) {
+    assert.doesNotThrow(() => 页.handleKey(键名, app), `${键名} 按了报错`);
+    assert.ok(!app.弹窗, `${键名} 还打开弹窗（项级备注入口没删净）`);
+  }
 });
 
-test("中文输入法不切英文：总看板 F2 和 n 一样打开写弹窗", () => {
+test("砍首页备注引擎后回归：F7/F8 照常切换、F4 明细弹窗无备注段且弹窗内 F2/F3 不穿透", () => {
   const 页 = 总看板.造清单页();
   const app = 造清单app();
-  assert.equal(页.handleKey("f2", app), true, "F2 没被清单页接住");
-  assert.ok(app.弹窗 && app.弹窗.种 === "写", "F2 没打开内联写弹窗");
-  页.handleKey("escape", app);
-  assert.equal(app.弹窗, null, "Esc 没取消");
-});
+  const 要我做 = require("../tui/要我做");
+  const 手工完成 = require("../tui/手工完成");
+  const 日 = require("../tui/读巡检单").今天();
+  const 文件们 = [要我做.文件路径(日), 手工完成.文件路径(日)];
+  const 备份们 = 文件们.map((p) => (fs.existsSync(p) ? fs.readFileSync(p, "utf8") : null));
+  try {
+    const 项 = app.总览.明细[0];
+    app.选中 = 0;
+    const 前要 = 要我做.有条(项.编号);
+    页.handleKey("f7", app);
+    assert.equal(要我做.有条(项.编号), !前要, "F7 没切换要我做标记");
+    assert.match(String(app.提示), 前要 ? /已取消/ : /已标/);
+    页.handleKey("f7", app);
+    assert.equal(要我做.有条(项.编号), 前要, "F7 再按应回滚要我做标记");
 
-test("#911 项级备注：Esc 取消不落盘", () => {
-  const 页 = 总看板.造清单页();
-  const app = 造清单app();
-  const 项 = app.总览.明细[1] || app.总览.明细[0];
-  const 前 = 备注.取(项.编号);
-  页.handleKey("n", app);
-  页.handleKey("不", app);
-  页.handleKey("要", app);
-  页.handleKey("escape", app);
-  assert.equal(app.弹窗, null);
-  assert.deepEqual(备注.取(项.编号), 前, "Esc 取消却改了盘上的备注");
-});
+    const 前完 = Boolean(手工完成.取(项.编号, 日));
+    app.总览 = require("../tui/读巡检单").读总览();
+    页.handleKey("f8", app);
+    assert.equal(Boolean(手工完成.取(项.编号, 日)), !前完, "F8 没切换手工完成标记");
+    页.handleKey("f8", app);
+    assert.equal(Boolean(手工完成.取(项.编号, 日)), 前完, "F8 再按应回滚手工完成标记");
 
-test("#911 多行备注：首页表格里压成一行（不撕帧），备注弹窗里按显式换行分行", () => {
-  const 页 = 总看板.造清单页();
-  const app = 造清单app();
-  const 项 = app.总览.明细[0];
-  备注.设(项.编号, "第一行\n第二行");
-  app.总览 = require("../tui/读巡检单").读总览();
-
-  const 行们 = 页.render(app);
-  for (const 行 of 行们) assert.ok(!去色(行).includes("\n"), "清单里出现裸换行，会把一帧撕成两行");
-  const 带备注 = 行们.map(去色).find((x) => x.includes("✎"));
-  assert.ok(带备注, "首页没有备注标记 ✎");
-  assert.ok(带备注.includes("第一行 第二行"), `表格单元格没把两行压成一行：${带备注}`);
-
-  // 备注弹窗（v 进去看到的那个）：显式换行必须分成两行，不能塞成一行
-  app.弹窗 = { 项, 名: 项.名, ...备注.取(项.编号) };
-  const 弹窗行 = 页.render(app);
-  for (const 行 of 弹窗行) assert.ok(!去色(行).includes("\n"), "备注弹窗里出现裸换行");
-  assert.ok(弹窗行.map(去色).some((x) => x.includes("第一行")), "弹窗里看不到第一行");
-  assert.ok(弹窗行.map(去色).some((x) => x.includes("第二行")), "弹窗里看不到第二行");
-  app.弹窗 = null;
+    // F4 明细弹窗：选不在无详情短路表（3/4/5/6/13/17）的项
+    app.总览 = require("../tui/读巡检单").读总览();
+    const 序 = app.总览.明细.findIndex((x) => ![3, 4, 5, 6, 13, 17].includes(Number(x.编号)));
+    assert.ok(序 >= 0, "找不到可弹明细弹窗的样本项");
+    app.选中 = 序;
+    app.总览.明细[序].老板备注 = { 状态: "开", 写于: "09:00", 文本: "不应显示的项备注XYZ" };
+    页.handleKey("f4", app);
+    assert.ok(app.弹窗 && app.弹窗.种 === "明细", "F4 没打开明细弹窗");
+    const 弹窗文 = 页.render(app).map(去色).join("\n");
+    assert.match(弹窗文, /Esc\/F4 关闭/);
+    assert.ok(!弹窗文.includes("【你的备注】") && !弹窗文.includes("不应显示的项备注XYZ"), "F4 明细弹窗还画着项级备注残段");
+    assert.ok(!弹窗文.includes("F2 写备注") && !弹窗文.includes("F3 看备注"), "F4 明细弹窗还留 F2/F3 备注文案");
+    for (const 键名 of ["f2", "f3", "n", "v", "f9", "c"]) {
+      页.handleKey(键名, app);
+      assert.ok(app.弹窗 && app.弹窗.种 === "明细", `弹窗内 ${键名} 穿透/切换了弹窗（项级备注入口残留）`);
+      assert.equal(app.选中, 序, `弹窗内 ${键名} 改了清单选中`);
+    }
+    页.handleKey("escape", app);
+    assert.equal(app.弹窗, null, "Esc 没关明细弹窗");
+  } finally {
+    文件们.forEach((p, i) => {
+      if (备份们[i] === null) {
+        try {
+          fs.unlinkSync(p);
+        } catch {}
+      } else fs.writeFileSync(p, 备份们[i], "utf8");
+    });
+  }
 });
 
 // ── ③ 单据备注：左移两格 Backspace 删整字 → 落盘 ────────────────────
@@ -231,40 +235,36 @@ function 造假终端({ columns = 140, rows = 50 } = {}) {
   return out;
 }
 
-test("#911 bracketed paste：\"第一行\\r\\n第二行\" 整段插入，落盘两行且没有 \\r", () => {
+test("#911 bracketed paste：\"第一行\\r\\n第二行\" 整段插入，落盘两行且没有 \\r（样本改走明细页单据备注）", () => {
   const out = 造假终端();
   const app = new TUI应用({
-    title: "客服工作巡检",
-    pages: [总看板.造清单页()],
+    title: "x",
+    pages: [造明细页({ 标题: 假详情.标题, 取数据: () => 假详情 })],
     output: out,
     statusBarProvider: () => ["x"],
   });
   app.running = true;
   app.lastFrameLines = null;
-  app.page.onEnter(app);
-  app.总览 = require("../tui/读巡检单").读总览();
   app.选中 = 0;
-  app.提示 = "";
+  app.requestRender = () => {};
 
-  // 从空备注开始（前面用例可能给这一项写过），清掉后重读总览，弹窗才不会带着旧文打开
-  备注.设(app.总览.明细[0].编号, "");
-  app.总览 = require("../tui/读巡检单").读总览();
+  // 从空单据备注开始（前面用例可能给这单写过），弹窗才不会带着旧文打开
+  单据备注.设(6, "ORDER-E", "");
   粘贴.装(app);
   // 终端真的收到了「支持 bracketed paste」的开关
   assert.ok(out.帧.join("").includes("\x1b[?2004h"), "没让终端开 bracketed paste");
 
   app.分发按键("n");
-  assert.ok(app.弹窗, "n 没打开写弹窗");
+  assert.ok(app.单据写, "n 没打开写单据备注弹窗");
 
   app.消费输入(Buffer.from("\x1b[200~第一行\r\n第二行\x1b[201~", "utf8"));
-  assert.equal(app.弹窗.缓冲, "第一行\n第二行", `粘贴没整段插入：${JSON.stringify(app.弹窗.缓冲)}`);
-  assert.ok(!app.弹窗.缓冲.includes("\r"), "缓冲里还留着 \\r");
+  assert.equal(app.单据写.缓冲, "第一行\n第二行", `粘贴没整段插入：${JSON.stringify(app.单据写.缓冲)}`);
+  assert.ok(!app.单据写.缓冲.includes("\r"), "缓冲里还留着 \\r");
 
   app.消费输入(Buffer.from("\x13", "utf8")); // Ctrl+S
-  assert.equal(app.弹窗, null, "Ctrl+S 没保存");
-  const 项 = app.总览.明细[0];
-  const 条 = 备注.取(项.编号);
-  assert.ok(条, "粘贴的备注没落盘");
+  assert.equal(app.单据写, null, "Ctrl+S 没保存");
+  const 条 = 单据备注.取(6, "ORDER-E");
+  assert.ok(条, "粘贴的单据备注没落盘");
   assert.equal(条.文本, "第一行\n第二行");
   assert.ok(!条.文本.includes("\r"), "落盘正文里还有 \\r");
 });
@@ -310,22 +310,20 @@ test("#911 详情页里写单据备注：Esc/← 先归弹窗，不退出详情"
   assert.equal(app.详情, null, "弹窗关了以后再按 Esc 才该退详情");
 });
 
-// ── ⑤ 140×50 离屏真帧：弹窗里看得见「写备注」和光标 ─────────────────
-test("#911 离屏真帧 140×50：写备注弹窗带反色光标，整帧不超宽", () => {
+// ── ⑤ 140×50 离屏真帧：单据写弹窗里看得见「写单据备注」和光标（样本改走明细页） ──
+test("#911 离屏真帧 140×50：写单据备注弹窗带反色光标，整帧不超宽", () => {
   const out = 造假终端({ columns: 140, rows: 50 });
   const app = new TUI应用({
-    title: "客服工作巡检·总看板",
-    pages: [总看板.造清单页()],
+    title: "x",
+    pages: [造明细页({ 标题: 假详情.标题, 取数据: () => 假详情 })],
     output: out,
     statusBarProvider: () => ["x"],
   });
   app.running = true;
   app.lastFrameLines = null;
-  app.page.onEnter(app);
-  app.总览 = require("../tui/读巡检单").读总览();
   app.选中 = 0;
-  app.提示 = "";
-  app.相位 = 0;
+  app.requestRender = () => {};
+  单据备注.设(6, "ORDER-E", "");
 
   app.分发按键("n");
   for (const 字 of "这单货退回了没") app.分发按键(字);
@@ -334,7 +332,7 @@ test("#911 离屏真帧 140×50：写备注弹窗带反色光标，整帧不超�
   const 帧 = out.帧.join("").split(/\r?\n/);
   for (const 行 of 帧) assert.ok(显示宽度(去色(行)) <= 140, `真帧超宽：${去色(行)}`);
   const 文字 = 帧.map(去色).join("\n");
-  assert.match(文字, /写备注 · /, "真帧里没有「写备注」弹窗");
+  assert.match(文字, /写单据备注 · ORDER-E/, "真帧里没有「写单据备注」弹窗");
   assert.match(文字, /这单货退回了没/, "真帧里看不到刚打的字");
   const 弹窗行 = 帧.find((x) => x.includes("\x1b[7m") && x.includes("这单货退回了没"));
   assert.ok(弹窗行, "真帧里没有反色光标格（光标没画出来）");

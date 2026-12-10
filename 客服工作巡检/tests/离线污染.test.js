@@ -42,7 +42,7 @@ const 在线 = (待处理 = []) => ({
 });
 
 test("#898 离线判定：文件名/目录/读表通道/表/数据源 任一命中都算离线", () => {
-  assert.ok(项详情.离线原因("未审核-20261204-100000-离线.json", "D:/x", {}));
+  assert.ok(项详情.离线原因("未审核金山-20261204-100000-离线.json", "D:/x", {}));
   assert.ok(项详情.离线原因("x.json", "D:/离线目录", {}));
   assert.ok(项详情.离线原因("x.json", "D:/x", { 表: "离线测试数据" }));
   assert.ok(项详情.离线原因("x.json", "D:/x", { 读表通道: "离线数据（--数据）" }));
@@ -54,14 +54,14 @@ test("#898 离线判定：文件名/目录/读表通道/表/数据源 任一命�
 test("#898 离线文件更新时跳过它，挑回在线结果并注明跳过了哪份", () => {
   const 目录 = 临时目录();
   const 今 = 今天紧凑();
-  fs.writeFileSync(path.join(目录, `未审核-${今}-090000.json`), JSON.stringify(在线([{ 单号: "ONLINE-1", 漏处理: true }])));
+  fs.writeFileSync(path.join(目录, `未审核金山-${今}-090000.json`), JSON.stringify(在线([{ 单号: "ONLINE-1", 漏处理: true }])));
   fs.writeFileSync(
-    path.join(目录, `未审核-${今}-100000.json`),
+    path.join(目录, `未审核金山-${今}-100000.json`),
     JSON.stringify({ 检查时间: "2026/12/4 10:00:00", 表: "离线测试数据", 读表通道: "离线数据（--数据；未读取在线源）", 待处理: [], 全部未审核: [] }),
   );
   用目录(3, 目录, () => {
     const 数 = 项详情.取详情(3);
-    assert.equal(数.文件, `未审核-${今}-090000.json`, "挑了离线文件");
+    assert.equal(数.文件, `未审核金山-${今}-090000.json`, "挑了离线文件");
     assert.equal(数.行们.length, 1);
     assert.equal(数.跳过们.length, 1, "没记录跳过的离线文件");
     assert.match(数.跳过们[0].文件, /100000/);
@@ -73,7 +73,7 @@ test("#898 今天只剩离线文件：直说「要重跑在线读表」，页面
   const 目录 = 临时目录();
   const 今 = 今天紧凑();
   fs.writeFileSync(
-    path.join(目录, `未审核-${今}-100000.json`),
+    path.join(目录, `未审核金山-${今}-100000.json`),
     JSON.stringify({ 检查时间: "2026/12/4 10:00:00", 表: "离线测试数据", 读表通道: "离线数据（--数据）", 待处理: [], 全部未审核: [] }),
   );
   用目录(3, 目录, () => {
@@ -96,7 +96,7 @@ test("#898 目录名带「离线」也整目录跳过（哪怕内容看起来像
   const 目录 = path.join(根, "离线测试数据");
   fs.mkdirSync(目录);
   const 今 = 今天紧凑();
-  fs.writeFileSync(path.join(目录, `未审核-${今}-100000.json`), JSON.stringify(在线([{ 单号: "ONLINE-1" }])));
+  fs.writeFileSync(path.join(目录, `未审核金山-${今}-100000.json`), JSON.stringify(在线([{ 单号: "ONLINE-1" }])));
   const 原 = 项详情.来源表["3"].目录;
   项详情.来源表["3"].目录 = 目录;
   try {

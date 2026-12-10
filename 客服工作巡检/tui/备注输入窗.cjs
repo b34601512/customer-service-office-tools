@@ -6,36 +6,29 @@
 //   这个脚本**不进 raw mode**，用普通行输入（readline），中文／标点／粘贴都正常。
 //   主路是看板里的内联写备注弹窗（tui/写弹窗.js），中文打不进时才用 Ctrl+N 来这里。
 //
-// 参数（两种都只写一处真源——备注的数据格式在 备注.js / 单据备注.js 里）：
-//   node 备注输入窗.cjs --项 <编号> <项名>        → 记录/巡检/备注-YYYY-MM-DD.json
+// 参数（只写一处真源——单据备注的数据格式在 单据备注.js 里）：
 //   node 备注输入窗.cjs --单 <项编号> <单号> <项名> → 记录/巡检/单据备注-YYYY-MM-DD.json（键 项编号|单号）
+// 首页项级备注已删（2026-12-10）：原 --项 分支与项级模块引用一并删除，本窗只服务明细页单据备注。
 // 正文全删空再回车＝删掉这条（与内联弹窗同一口径）。
 const path = require("node:path");
 const readline = require("node:readline");
 
-const 备注 = require(path.join(__dirname, "备注.js"));
 const 单据备注 = require(path.join(__dirname, "单据备注.js"));
 
 const 参 = process.argv.slice(2);
-let 种 = "";
 let 项编号 = "";
 let 单号 = "";
 let 项名 = "";
 if (参[0] === "--单") {
-  种 = "单";
   项编号 = 参[1] || "";
   单号 = 参[2] || "";
   项名 = 参.slice(3).join(" ");
-} else if (参[0] === "--项") {
-  种 = "项";
-  项编号 = 参[1] || "";
-  项名 = 参.slice(2).join(" ");
 } else {
-  console.error("用法：node 备注输入窗.cjs --项 <编号> <项名> | --单 <项编号> <单号> <项名>");
+  console.error("用法：node 备注输入窗.cjs --单 <项编号> <单号> <项名>");
   process.exit(2);
 }
 
-const 抬头 = 种 === "单" ? `写单据备注 · ${单号}` : `写备注 · ${项名}`;
+const 抬头 = `写单据备注 · ${单号}`;
 
 const 内宽 = 46;
 const 双 = (左, 中, 右) => 左 + "═".repeat(内宽) + 右;
@@ -53,10 +46,8 @@ function 画(输入) {
   行们.push("  " + 青(双("╔", "╦", "╗")));
   const 标题文 = ` ${抬头.slice(0, 20)}`;
   行们.push("  " + 青("║") + 白(标题文 + " ".repeat(Math.max(0, 内宽 - 宽(标题文)))) + 青("║"));
-  if (种 === "单") {
-    const 副 = ` 第 ${项编号} 项 · ${项名}`.slice(0, 30);
-    行们.push("  " + 青("║") + 灰(副 + " ".repeat(Math.max(0, 内宽 - 宽(副)))) + 青("║"));
-  }
+  const 副 = ` 第 ${项编号} 项 · ${项名}`.slice(0, 30);
+  行们.push("  " + 青("║") + 灰(副 + " ".repeat(Math.max(0, 内宽 - 宽(副)))) + 青("║"));
   行们.push("  " + 青(双("╠", "╬", "╣")));
   行们.push("  " + 青("║") + " ".repeat(内宽) + 青("║"));
   const 显示 = "> " + 输入 + "\x1b[5m_\x1b[0m";
@@ -80,7 +71,7 @@ const rl = readline.createInterface({ input: process.stdin, output: process.stdo
 
 rl.question("", (答案) => {
   const 净 = String(答案 || "").trim();
-  const 保住 = 种 === "单" ? 单据备注.设(项编号, 单号, 净) : 备注.设(项编号, 净);
+  const 保住 = 单据备注.设(项编号, 单号, 净);
   process.stdout.write("\x1b[2J\x1b[H");
   process.stdout.write("\n  " + 青(双("╔", "╦", "╗")) + "\n");
   const 话 = 保住 ? ` 存好了：${保住}` : " 已清空这条备注";
