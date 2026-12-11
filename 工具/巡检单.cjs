@@ -65,9 +65,16 @@ function 读状态(日) {
   return JSON.parse(fs.readFileSync(p, "utf8"));
 }
 
+/** 原子写：先写同目录临时文件再 rename 覆盖，读侧永远读到完整旧份或完整新份，不读到截断半截（V3-8） */
+function 原子写文件(路径, 正文) {
+  const 临时 = `${路径}.tmp-${process.pid}`;
+  fs.writeFileSync(临时, 正文, "utf8");
+  fs.renameSync(临时, 路径);
+}
+
 function 写状态(s) {
   fs.mkdirSync(记录目录, { recursive: true });
-  fs.writeFileSync(状态路径(s.日), JSON.stringify(s, null, 2), "utf8");
+  原子写文件(状态路径(s.日), JSON.stringify(s, null, 2));
 }
 
 function 全部项(单子) {
@@ -435,10 +442,9 @@ function 读指纹() {
 
 function 写指纹(图) {
   fs.mkdirSync(记录目录, { recursive: true });
-  fs.writeFileSync(
+  原子写文件(
     指纹路径,
-    JSON.stringify({ ...图, 更新时间: new Date().toISOString() }, null, 2),
-    "utf8"
+    JSON.stringify({ ...图, 更新时间: new Date().toISOString() }, null, 2)
   );
 }
 
@@ -479,7 +485,7 @@ const 核验缓存路径 = (日) => path.join(记录目录, `核验-${日}.json`
 function 写核验缓存(日, 统计, 主项数, 未跑, 进程错误, 逐项) {
   try {
     fs.mkdirSync(记录目录, { recursive: true });
-    fs.writeFileSync(
+    原子写文件(
       核验缓存路径(日),
       JSON.stringify(
         {
@@ -497,8 +503,7 @@ function 写核验缓存(日, 统计, 主项数, 未跑, 进程错误, 逐项) {
         },
         null,
         1,
-      ),
-      "utf8",
+      )
     );
   } catch {
     // 写不进去不影响核验本身，--查 的结论照旧打屏幕上
@@ -700,4 +705,4 @@ function 产物一句话(项) {
 
 if (require.main === module) main();
 
-module.exports = { 展开占位, 找文件们, 缩写, 读头, 规整, 找进程, 数群发, 核项, 项清单, 算指纹, 比较指纹, 本地日, 读核验缓存, 核验缓存路径 };
+module.exports = { 展开占位, 找文件们, 缩写, 读头, 规整, 找进程, 数群发, 核项, 项清单, 算指纹, 比较指纹, 本地日, 读核验缓存, 核验缓存路径, 原子写文件 };

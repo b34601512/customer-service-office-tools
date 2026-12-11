@@ -25,8 +25,9 @@
  *   ⑤ 步后证据自动落盘（2026-12-11 第1刀）：约定项 exit0 后把源产物摘录写进
  *      记录/巡检/证据/<日期>/，已存在不覆写；全步跑完尾跑一次 `--查`，原文进日志/汇总，
  *      其退出码（有 ☐ 常 exit2）不倒灌成跑批失败——跑批退出码只看步结果。
+ *   ⑥ 单实例锁：真跑（含 --续交接）先取 wx 锁文件 记录/巡检/跑批锁.json，已有跑批在跑只打印 pid 非 0 退出、不跑任何步；--干跑 豁免不加锁。
  *
- * 产物：D:/桌面/木婉清/记录/巡检/跑批-<YYYYMMDD>.json（结构化汇总，给人和模型一起读）
+ * 产物：D:/桌面/木婉清/记录/巡检/跑批-<YYYYMMDD>.json（结构化汇总，给人和模型一起读）；单步/棒/从步等部分跑写带范围后缀名，不覆写全量日报
  * 退出码：0＝全部 ✔/⚠（跑通）；1＝有 ❌/⏱（失败或超时，或干跑有路径缺失）
  */
 
@@ -38,7 +39,7 @@ const 家 = path.resolve(__dirname, "..");
 const 巡检单脚本 = path.join(家, "工具", "巡检单.cjs");
 // 证据源文件查找复用巡检单真源（占位展开/通配同一套，不另写一份）：只读 require，无副作用（其 main 有 require.main 守卫）。
 //   注：巡检单的「取最新」未导出（module.exports 里没有），下面的 取最新文件 按其同一判据（mtime 倒序取首）本地实现。
-const { 找文件们 } = require("./巡检单.cjs");
+const { 找文件们, 原子写文件 } = require("./巡检单.cjs");
 
 /** 一堆命中里取最新（按修改时间倒序首个，与巡检单.cjs 取最新 同判据；读不到 stat 的排后） */
 function 取最新文件(文件们) {
@@ -383,6 +384,76 @@ const 京东仓导入状态候选们默认 = [
 const 京东仓CSV日期口径 = "导入状态JSON的 csv 字段文件名日期（京东仓退货-YYYYMMDD.csv / jd-warehouse-returns-YYYY-MM-DD.csv / 京东仓退货-YYYY-MM-DD.csv），无则按其「时间」字段日期；须等于今天（YYYY-MM-DD）";
 const 默认待续跑根 = 记录根;
 
+// ── 单实例锁＋报告分名（V3-8）─────────────────────────────────────────────
+// 锁文件 wx 独占创建（pid＋启动时刻）：第二个实例（含 --续交接）只打印「已有跑批在跑 pid=<pid>」
+// 非 0 退出、不跑任何步；pid 已不在（进程已死/残留锁）→ 过期接管。--干跑 豁免不加锁（只读）。
+// 锁路径留环境变量口子供单测指到临时目录（正常跑不设，同 巡检单.cjs 的 XUNJIAN_* 先例）。
+const 默认跑批锁路径 = path.join(记录根, "跑批锁.json");
+
+function 进程在跑(pid) {
+  const n = Number(pid);
+  if (!Number.isInteger(n) || n <= 0) return false;
+  try { process.kill(n, 0); return true; }
+  catch (e) { return Boolean(e && e.code === "EPERM"); }
+}
+
+function 取跑批锁(选项 = {}) {
+  const 路径 = 选项.锁路径 || process.env.XUNJIAN_PAOBI_LOCK || 默认跑批锁路径;
+  const 内容 = { pid: process.pid, 启动时刻: new Date().toISOString() };
+  const 尝试写 = () => {
+    fs.mkdirSync(path.dirname(路径), { recursive: true });
+    fs.writeFileSync(路径, JSON.stringify(内容, null, 2) + "\n", { encoding: "utf8", flag: "wx" });
+  };
+  try {
+    尝试写();
+    return { 已取: true, 路径, pid: process.pid, 过期接管: false, 旧pid: null };
+  } catch (e) {
+    if (!e || e.code !== "EEXIST") return { 已取: false, 路径, pid: null, 旧pid: null, 错误: e && e.message ? e.message : String(e) };
+  }
+  let 旧 = null;
+  try { 旧 = JSON.parse(fs.readFileSync(路径, "utf8")); } catch { /* 损坏锁读不到 pid，按过期接管 */ }
+  const 旧pid = 旧 && Number(旧.pid) > 0 ? Number(旧.pid) : null;
+  if (旧pid && 进程在跑(旧pid)) return { 已取: false, 路径, pid: null, 旧pid, 启动时刻: 旧.启动时刻 || "" };
+  try { fs.unlinkSync(路径); } catch { /* 已被别人收走就直接往下试写 */ }
+  try {
+    尝试写();
+    return { 已取: true, 路径, pid: process.pid, 过期接管: true, 旧pid };
+  } catch (e2) {
+    let 现pid = null;
+    try { 现pid = Number(JSON.parse(fs.readFileSync(路径, "utf8")).pid) || null; } catch { /* 读不到 */ }
+    return { 已取: false, 路径, pid: null, 旧pid: 现pid, 错误: e2 && e2.message ? e2.message : String(e2) };
+  }
+}
+
+function 释跑批锁(锁) {
+  if (!锁 || !锁.已取 || !锁.路径) return false;
+  try {
+    const 现 = JSON.parse(fs.readFileSync(锁.路径, "utf8"));
+    if (Number(现.pid) !== process.pid) return false; // 已被接管为别人的锁，不删
+    fs.unlinkSync(锁.路径);
+    return true;
+  } catch { return false; }
+}
+
+/** 报告文件名：全量写 canonical；单步/棒/从某步起等部分跑带范围后缀，不覆写当日全量日报（V3-8） */
+function 跑批报告文件名(选择, 日串) {
+  const 净 = (s) => String(s || "").replace(/[\\/:*?"<>|\s]+/g, "_");
+  const s = 选择 || {};
+  if (s.单步) return `跑批-${日串}-单步-${净(s.单步)}.json`;
+  if (s.从) return `跑批-${日串}-从-${净(s.从)}.json`;
+  if (s.棒 && String(s.棒) !== "全") return `跑批-${日串}-棒${净(s.棒)}.json`;
+  return `跑批-${日串}.json`;
+}
+
+/** 报告落盘：按选择范围分名＋原子写（写 tmp 再 rename，见 巡检单.cjs 原子写文件）。返回落地路径 */
+function 写跑批报告(报告, 选择, 选项 = {}) {
+  const 根 = 选项.报告根 || 记录根;
+  const 路径 = path.join(根, 跑批报告文件名(选择, 选项.日串 || 日()));
+  fs.mkdirSync(根, { recursive: true });
+  原子写文件(路径, JSON.stringify(报告, null, 2) + "\n");
+  return 路径;
+}
+
 // ── A 登录预检（只报告、不拉窗、不跳步） ───────────────────────────────────
 // 不收录裸「掉线」：后台检查报告免责句原文有「掉线时这一家只能标未读到」，收了会天天误判失效（实测 2026-12-10 检查md 唯一命中即此句）。
 const 登录失效线索 = /滑块|验证码|扫码登录|请登录|未登录|登录失效|登录已过期|需要登录/;
@@ -509,7 +580,7 @@ function 写供数待续跑标记(步结果, 选项 = {}) {
       续跑入口: "node 工具/每日巡检跑批.cjs --续交接"
     };
     fs.mkdirSync(根, { recursive: true });
-    fs.writeFileSync(路径, JSON.stringify(标记, null, 2) + "\n", "utf8");
+    原子写文件(路径, JSON.stringify(标记, null, 2) + "\n");
     return { 态: "已写", 路径: 正斜杠(路径), 原因: "" };
   } catch (e) {
     return { 态: "失败", 路径: 正斜杠(路径), 原因: `标记写入失败：${e && e.message ? e.message : e}` };
@@ -565,7 +636,7 @@ async function 执行续交接(选项 = {}) {
     原.输出尾 = (结果 && 结果.输出尾) || [];
     原.续跑更新时间 = 选项.现在字符串 || new Date().toLocaleString("sv-SE");
     原.续跑供数日期 = 供数.日期;
-    fs.writeFileSync(标记绝对路径, JSON.stringify(原, null, 2) + "\n", "utf8");
+    原子写文件(标记绝对路径, JSON.stringify(原, null, 2) + "\n");
   } catch { /* 更新失败不掩盖原失败 */ }
   return {
     态: "续跑失败保留标记", 退出码: 1, 标记路径: 正斜杠(标记绝对路径), 供数, 结果,
@@ -630,6 +701,21 @@ function 取改单单号集(数据) {
   return [...new Set(们)];
 }
 
+/**
+ * 从点名正文解析订单号集（V3-9 两读竞态）：改单脚本 生成点名正文 每单一行「<序号>. <店铺>｜<平台订单号>」，
+ * 只认这种编号行 ｜ 之后的串；「新单号：」行、（表第…行）行不认；「无单号」占位不算。去重保序。
+ */
+function 从点名正文解析单号集(文本) {
+  const 出 = [];
+  const 正则 = /^\s*\d+\.\s*[^｜\n]*｜([^\s｜]+)/gm;
+  let m;
+  while ((m = 正则.exec(String(文本 || ""))) !== null) {
+    const 号 = m[1].trim();
+    if (号 && 号 !== "无单号" && !出.includes(号)) 出.push(号);
+  }
+  return 出;
+}
+
 /** 读今日最新改单产物 改单表-<YYYYMMDD>-*.json；无/坏回 null（不拿旧日期顶账） */
 function 读今日改单产物(选项 = {}) {
   const 目录 = 选项.改单runtime目录 || path.join(改单项目目录, "runtime");
@@ -659,7 +745,7 @@ function 执行例行直发尾段(选项 = {}) {
   const 起时 = Date.now();
   const 耗时 = () => Math.round((Date.now() - 起时) / 1000);
   const 台账文件 = 选项.台账文件 || 发信台账文件路径;
-  const 基础 = { 已进入: false, 态: "", 退出码: null, 群名: "", 群名依据: "", 单号集: [], 点名文件: "", 点名判定依据: "", 台账命中原文: "", 理由: "", 耗时秒: 0 };
+  const 基础 = { 已进入: false, 态: "", 退出码: null, 群名: "", 群名依据: "", 单号集: [], 产物单号集: [], 点名单号集: [], 点名文件: "", 点名判定依据: "", 台账命中原文: "", 理由: "", 耗时秒: 0 };
   if (选项.干跑) return { ...基础, 态: "跳过-干跑" };
   if (!选项.含改单表通过) return { ...基础, 态: "跳过-守卫不满足", 原因: "本次未含改单表步或该步非✔，不进入例行直发" };
   const 进入 = { ...基础, 已进入: true };
@@ -672,6 +758,7 @@ function 执行例行直发尾段(选项 = {}) {
     进入.改单产物路径 = 产物 ? 产物.路径 : "";
     const 单号们 = 产物 ? 产物.单号们 : [];
     进入.单号集 = 单号们;
+    进入.产物单号集 = 单号们;
     if (!单号们.length) return { ...进入, 态: "跳过-0条", 原因: 产物 ? "今日改单产物待处理 0 条" : "今日改单产物不存在/读不到", 耗时秒: 耗时() };
     const 已发 = 台账已发过(台账文件, 缓存.群名, 单号们);
     if (已发.已发) return { ...进入, 态: "已发跳过", 退出码: 0, 原因: "台账已有成功行含全部单号，不重发", 台账命中原文: 已发.命中原文, 耗时秒: 耗时() };
@@ -701,7 +788,17 @@ function 执行例行直发尾段(选项 = {}) {
       } catch { /* 试下一候选 */ }
     }
     进入.点名判定依据 = 判定依据;
-    const 理由 = 生成例行直发理由(单号们);
+    // 两读竞态收口（V3-9）：产物单号集只作守卫进入条件；发送前从落盘点名正文重解析订单号集，
+    //   以点名文件内单号集重算幂等判据、发送理由、台账回读三处口径。解析不到任何订单号 → 不发留痕（fail-closed）。
+    let 点名单号们 = [];
+    try { 点名单号们 = 从点名正文解析单号集(fs.readFileSync(点名文件, "utf8")); } catch { 点名单号们 = []; }
+    进入.点名单号集 = 点名单号们;
+    if (!点名单号们.length) {
+      return { ...进入, 态: "点名失败", 退出码: 1, 原因: `点名正文解析不到任何订单号（产物集 ${单号们.length} 单只作守卫进入；点名文件 ${正斜杠(点名文件)} 内无「编号. 店铺｜单号」行），不发、不重试`, 耗时秒: 耗时() };
+    }
+    const 已发点名 = 台账已发过(台账文件, 缓存.群名, 点名单号们);
+    if (已发点名.已发) return { ...进入, 态: "已发跳过", 退出码: 0, 原因: "台账已有成功行含点名文件全部单号，不重发", 台账命中原文: 已发点名.命中原文, 耗时秒: 耗时() };
+    const 理由 = 生成例行直发理由(点名单号们);
     进入.理由 = 理由;
     const 发信脚本 = 选项.发信脚本路径 || 发企微脚本路径;
     const 发送参数 = [发信脚本, "--群", 缓存.群名, "--理由", 理由, "--file", 点名文件, "--send"];
@@ -711,7 +808,7 @@ function 执行例行直发尾段(选项 = {}) {
     try { sr = 发送执行器(process.execPath, 发送参数, { encoding: "utf8", windowsHide: true, timeout: 180000, maxBuffer: 16 * 1024 * 1024 }) || {}; }
     catch (e) { sr = { status: 1, error: e }; }
     const 发送码 = sr.error ? 1 : (typeof sr.status === "number" ? sr.status : 1);
-    const 台账原文 = 找发信台账原文(台账文件, 缓存.群名, 单号们);
+    const 台账原文 = 找发信台账原文(台账文件, 缓存.群名, 点名单号们);
     进入.台账命中原文 = 台账原文 || "（台账无命中行）";
     const 发送输出尾 = `${sr.stdout || ""}${sr.stderr || ""}`.trim().split(/\r?\n/).filter(Boolean).slice(-10);
     if (sr.error || 发送码 !== 0) {
@@ -1000,7 +1097,7 @@ async function 跑普通步(步, 选项) {
 }
 
 // ── 干跑 ──────────────────────────────────────────────────────────────────
-function 干跑(选) {
+function 干跑(选, 选择) {
   console.log(`\n每日巡检跑批 · 干跑（只打印，不执行）· ${日期()} ${时刻()}`);
   console.log(`串行顺序固定（共用登录态，绝不并行）。共 ${选.length} 步。\n`);
 
@@ -1047,12 +1144,13 @@ function 干跑(选) {
 
   const 总 = 选.length + 工具表.length;
   console.log(`\n路径自检：${总 - 缺}/${总} 存在${缺 ? `　✗ 缺 ${缺} 项（先补路径再真跑）` : "　全绿 ✔"}`);
-  console.log(`产物（真跑时）：${正斜杠(path.join(记录根, `跑批-${日()}.json`))}\n`);
+  console.log(`产物（真跑时）：${正斜杠(path.join(记录根, 跑批报告文件名(选择, 日())))}\n`);
   // 第2/3刀三行形态（--干跑只打印：登录预检只读今日留档；续交接/例行直发真跑时才执行，不开窗、不真发）
   const 预检 = 跑登录预检({ 目标步名们: 选.map((s) => s.名), 日期ISO: 日期() });
   console.log(预检.原文行 + "（真跑时只报告，不跳步、不改判定）");
   console.log(`交接跟进供数：真跑交接步 exit≠0 且命中「日期陈旧告警/不是今天」→ 写 ${正斜杠(path.join(记录根, "待续跑-交接跟进-<日期>.json"))}；续跑入口 --续交接（口径：${京东仓CSV日期口径}）`);
   console.log("例行直发尾段（真跑时）：本次含改单表✔才进入；台账幂等命中全单号跳过；点名独立 --群点名 一次；发送一次不传 --核实密码；失败留痕不重试");
+  console.log(`单实例锁（真跑时）：wx 锁文件 ${正斜杠(默认跑批锁路径)}（pid＋启动时刻），已有跑批在跑只打印 pid 非 0 退出；--干跑豁免不加锁；报告按范围分名（全量 canonical，单步/棒/从步带后缀）`);
   return 缺 === 0 ? 0 : 1;
 }
 
@@ -1094,7 +1192,23 @@ async function 主() {
     return 2;
   }
 
-  if (干跑开关) return 干跑(选择.选);
+  if (干跑开关) return 干跑(选择.选, 选择);
+
+  // 单实例锁（V3-8）：主入口（含 --续交接，真跑路径）先取 wx 锁；已有跑批在跑只打印 pid 非 0 退出、不跑任何步。
+  const 锁 = 取跑批锁();
+  if (!锁.已取) {
+    if (锁.旧pid) console.log(`已有跑批在跑 pid=${锁.旧pid}`);
+    else console.log(`跑批锁取不到（${锁.错误 || "未知原因"}），不跑批`);
+    return 1;
+  }
+  try {
+    return await 跑批主体(选择);
+  } finally {
+    释跑批锁(锁);
+  }
+}
+
+async function 跑批主体(选择) {
 
   // --续交接（第2/3刀 B）：只做这一件事，不跑全批；到数只跑交接步一次（证据链＋刷看板在 runner 里），成功删标记、失败保留更新输出尾。
   if (选择.续交接) {
@@ -1245,13 +1359,11 @@ async function 主() {
       (供数标记结果 && 供数标记结果.态 === "已写" ? `；交接跟进待供数续跑标记 ${供数标记结果.路径}` : "") +
       `；例行直发 ${例行直发结果.态}`
   };
-  const 落地 = path.join(记录根, `跑批-${日(开始)}.json`);
   try {
-    fs.mkdirSync(记录根, { recursive: true });
-    fs.writeFileSync(落地, JSON.stringify(报告, null, 2) + "\n", "utf8");
+    const 落地 = 写跑批报告(报告, 选择, { 日串: 日(开始) });
     console.log(`\n落盘：${正斜杠(落地)}`);
   } catch (e) {
-    console.error(`\n⚠ 报告落盘失败：${e.message}`);
+    console.error(`\n⚠ 报告落盘失败：${e && e.message ? e.message : e}`);
   }
 
   const 有失败 = 计["❌"] > 0 || 计["⏱"] > 0;
@@ -1266,4 +1378,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { 步骤表, 判读, 选步, 已人工标完成, 读手工完成标记, 今日电话漏接已人工标完成, 电话漏接编号, 证据映射, 证据文件名, 写步证据, 统计证据, 解析核验输出, 跑尾核验, 决定跑批退出码, 默认证据根, 文件登录探针, 跑登录预检, 登录预检目标步名们, 从CSV文件名取供数日期, 读京东仓供数日期, 京东仓导入状态候选们默认, 京东仓CSV日期口径, 供数日期判据命中, 待续跑标记路径, 写供数待续跑标记, 找待续跑标记, 执行续交接, 读发信台账, 台账已发过, 找发信台账原文, 从群名缓存取群名, 取改单单号集, 读今日改单产物, 生成例行直发理由, 执行例行直发尾段, 例行直发虚拟步 };
+module.exports = { 步骤表, 判读, 选步, 已人工标完成, 读手工完成标记, 今日电话漏接已人工标完成, 电话漏接编号, 证据映射, 证据文件名, 写步证据, 统计证据, 解析核验输出, 跑尾核验, 决定跑批退出码, 默认证据根, 文件登录探针, 跑登录预检, 登录预检目标步名们, 从CSV文件名取供数日期, 读京东仓供数日期, 京东仓导入状态候选们默认, 京东仓CSV日期口径, 供数日期判据命中, 待续跑标记路径, 写供数待续跑标记, 找待续跑标记, 执行续交接, 读发信台账, 台账已发过, 找发信台账原文, 从群名缓存取群名, 取改单单号集, 读今日改单产物, 生成例行直发理由, 执行例行直发尾段, 例行直发虚拟步, 进程在跑, 取跑批锁, 释跑批锁, 默认跑批锁路径, 跑批报告文件名, 写跑批报告, 从点名正文解析单号集 };

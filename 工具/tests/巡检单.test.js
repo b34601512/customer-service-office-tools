@@ -207,4 +207,46 @@ test("真单子：每一项都得有产物或靠人核，产物只认四种写�
   assert.match(名单, /客服提醒/);
   // 项名也随改名/合并变过（原「发票巡检」现叫「发票自动化」），认职责不认旧名字。
   assert.match(名单, /发票(巡检|自动化)/);
+  // #13 产物须是日期文件模板（md/json 双备选，同 #6 数组先例），不许挂常驻目录——目录在即 ✔ 是假绿（V1-2/V2-1）
+  const 十三 = 项们.find((x) => x.编号 === 13);
+  assert.ok(十三, "第 13 项须在单子上");
+  const 文件们13 = [].concat(十三.产物.文件);
+  assert.ok(文件们13.length >= 2, "#13 产物须 md/json 双备选");
+  assert.ok(文件们13.every((f) => f.includes("{日期-}")), "#13 产物须带 {日期-} 占位，不许是常驻目录");
+  assert.ok(文件们13.some((f) => f.endsWith(".md")) && 文件们13.some((f) => f.endsWith(".json")), "#13 产物须含 .md 与 .json 两条");
+});
+
+test("核项 #13 口径：目录在但无今日检查文件 → ☐；今日文件在 → ✔", () => {
+  const 根 = fs.mkdtempSync(path.join(os.tmpdir(), "巡检单-13-"));
+  try {
+    const 目录 = path.join(根, "每日平台检查");
+    fs.mkdirSync(目录, { recursive: true });
+    const 日 = 工具.本地日();
+    const 昨 = new Date(Date.now() - 86400000);
+    const 昨ISO = `${昨.getFullYear()}-${String(昨.getMonth() + 1).padStart(2, "0")}-${String(昨.getDate()).padStart(2, "0")}`;
+    fs.writeFileSync(path.join(目录, `检查-${昨ISO}.md`), "# 昨天检查\n", "utf8");
+    const 项 = { 编号: 13, 名: "后台售后漏处理", 产物: { 文件: [path.join(目录, "检查-{日期-}.md"), path.join(目录, "检查-{日期-}.json")] } };
+    const 上下文 = { 日, 状态: { 日, 项: {} }, 进程错误: "", 取进程: () => [] };
+    const 没今日 = 工具.核项(项, 上下文);
+    assert.equal(没今日.态, "☐", "常驻目录＋昨日文件不许判 ✔");
+    assert.match(没今日.证据, /不存在/);
+    fs.writeFileSync(path.join(目录, `检查-${日}.json`), "{}\n", "utf8");
+    assert.equal(工具.核项(项, 上下文).态, "✔", "今日 .json 备选命中也算今日检查文件存在");
+  } finally {
+    fs.rmSync(根, { recursive: true, force: true });
+  }
+});
+
+test("原子写文件：写完即完整可读、覆盖生效、同目录不留 tmp 残件", () => {
+  const 根 = fs.mkdtempSync(path.join(os.tmpdir(), "巡检单-原子-"));
+  try {
+    const p = path.join(根, "状态.json");
+    工具.原子写文件(p, "{\"a\":1}\n");
+    assert.equal(fs.readFileSync(p, "utf8"), "{\"a\":1}\n");
+    工具.原子写文件(p, "{\"a\":2}\n");
+    assert.equal(JSON.parse(fs.readFileSync(p, "utf8")).a, 2);
+    assert.deepEqual(fs.readdirSync(根).filter((f) => f.includes(".tmp-")), [], "不留临时文件残件");
+  } finally {
+    fs.rmSync(根, { recursive: true, force: true });
+  }
 });

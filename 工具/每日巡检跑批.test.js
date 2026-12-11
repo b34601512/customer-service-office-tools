@@ -31,9 +31,17 @@ const {
   取改单单号集,
   生成例行直发理由,
   执行例行直发尾段,
-  例行直发虚拟步
+  例行直发虚拟步,
+  进程在跑,
+  取跑批锁,
+  释跑批锁,
+  跑批报告文件名,
+  写跑批报告,
+  从点名正文解析单号集
 } = require("./每日巡检跑批.cjs");
 const { 核项 } = require("./巡检单.cjs");
+const { 记一条 } = require("./记录证据.cjs");
+const { spawnSync } = require("node:child_process");
 
 const 今日标记条 = {
   "1": {
@@ -556,7 +564,7 @@ test("例行直发幂等：台账已有成功行含全部单号→已发跳过�
 function 假点名成功(runtime) {
   return (cmd, args) => {
     assert.equal(args[1], "--群点名");
-    fs.writeFileSync(path.join(runtime, `点名-${刀日期数}-101010.txt`), "【改单表 · 请同步新单号】@张三（售前） 111、222\n", "utf8");
+    fs.writeFileSync(path.join(runtime, `点名-${刀日期数}-101010.txt`), "【改单表 · 请同步新单号】2026/12/11 10:10:10\n@张三（售前） 今天这摊归你，共 2 单：\n\n1. 京东某某店｜111\n   新单号：SF100\n   动作：去平台把新单号回传\n\n2. 抖音某某店｜222\n   新单号：SF200\n   动作：去平台把新单号回传\n", "utf8");
     fs.writeFileSync(path.join(runtime, `改单表-${刀日期数}-101010.json`), JSON.stringify({ 点名值班: { 姓名: "张三", 判定依据: "当日唯一带底色的「售前」" } }), "utf8");
     return { status: 0, stdout: "[判定] 当日唯一带底色的「售前」\n", stderr: "" };
   };
@@ -623,4 +631,168 @@ test("例行直发点名取不到值班人（退出码3）→不发留痕", () =
     assert.equal(发送次数, 0);
     assert.equal(例行直发虚拟步(r).状态, "⏭");
   } finally { fs.rmSync(env.tmp, { recursive: true, force: true }); }
+});
+
+// ── 审计修复 RA（2026-12-11）：两读竞态 V3-9＋单实例锁/报告分名/原子写 V3-8 ────
+test("点名正文解析：只认编号行 ｜ 后平台订单号，不认新单号/表行/无单号占位", () => {
+  const 正文 = [
+    "【改单表 · 请同步新单号】2026/12/11 10:10:10",
+    "@张三（售前） 今天这摊归你，共 3 单：",
+    "",
+    "1. 抖音某某店｜6920399381461610293",
+    "   新单号：SF5170463978308/SF2035935863925",
+    "   动作：去平台把新单号回传",
+    "   （表第840行｜2026-12-10 登记，已挂 0 天）",
+    "",
+    "2. 德达富氧｜E20261208195857047100055",
+    "   改单原因：线上多包裹改不了，线下打单",
+    "",
+    "3. 某店｜无单号",
+    ""
+  ].join("\n");
+  assert.deepEqual(从点名正文解析单号集(正文), ["6920399381461610293", "E20261208195857047100055"]);
+  assert.deepEqual(从点名正文解析单号集("没有任何编号行"), []);
+});
+
+test("例行直发两读竞态：产物集≠点名文件集时理由与台账回读用点名文件集（产物集只作守卫）", () => {
+  const env = 造例行环境("跑批例行两读-"); // 今日产物集 = 111、222
+  try {
+    let 发送参数 = null;
+    const r = 执行例行直发尾段(例行基础(env, {
+      点名spawnFn: (cmd, args) => {
+        assert.equal(args[1], "--群点名");
+        // 第二读时表已变：222 已被处理、333 新进——点名文件集 = 111、333
+        fs.writeFileSync(path.join(env.runtime, `点名-${刀日期数}-111111.txt`), "【改单表 · 请同步新单号】2026/12/11 11:11:11\n@张三（售前） 今天这摊归你，共 2 单：\n\n1. 京东某某店｜111\n   新单号：SF100\n\n2. 抖音某某店｜333\n   新单号：SF200\n", "utf8");
+        fs.writeFileSync(path.join(env.runtime, `改单表-${刀日期数}-111111.json`), JSON.stringify({ 点名值班: { 判定依据: "当日唯一带底色「售前」" } }), "utf8");
+        return { status: 0, stdout: "", stderr: "" };
+      },
+      发送spawnFn: (cmd, args) => {
+        发送参数 = args;
+        const 理由 = args[args.indexOf("--理由") + 1];
+        fs.appendFileSync(env.台账, JSON.stringify({ 目标: "售前群", 退出码: 0, 理由, 开头: "【改单表" }) + "\n", "utf8");
+        return { status: 0, stdout: "", stderr: "" };
+      }
+    }));
+    assert.equal(r.态, "已发送");
+    assert.deepEqual(r.产物单号集, ["111", "222"]); // 守卫入场集
+    assert.deepEqual(r.点名单号集, ["111", "333"]); // 实际发送集
+    assert.match(r.理由, /单号集：111、333/);
+    assert.doesNotMatch(r.理由, /222/);
+    assert.match(发送参数[发送参数.indexOf("--理由") + 1], /111、333/);
+    assert.match(r.台账命中原文, /333/);
+    assert.doesNotMatch(r.台账命中原文, /222/);
+  } finally { fs.rmSync(env.tmp, { recursive: true, force: true }); }
+});
+
+test("例行直发：点名正文解析不到订单号 → 不发留痕 fail-closed（虚拟步❌）", () => {
+  const env = 造例行环境("跑批例行解析空-");
+  try {
+    let 发送次数 = 0;
+    const r = 执行例行直发尾段(例行基础(env, {
+      点名spawnFn: () => {
+        fs.writeFileSync(path.join(env.runtime, `点名-${刀日期数}-121212.txt`), "【改单表 · 请同步新单号】2026/12/11 12:12:12\n1. 某店｜无单号\n   新单号：SF100\n", "utf8");
+        return { status: 0, stdout: "", stderr: "" };
+      },
+      发送spawnFn: () => { 发送次数 += 1; return { status: 0 }; }
+    }));
+    assert.equal(r.态, "点名失败");
+    assert.equal(r.退出码, 1);
+    assert.deepEqual(r.点名单号集, []);
+    assert.equal(发送次数, 0);
+    assert.equal(例行直发虚拟步(r).状态, "❌");
+  } finally { fs.rmSync(env.tmp, { recursive: true, force: true }); }
+});
+
+test("跑批单实例锁：已取后第二个实例被拒（pid 在跑），释锁后可再取", () => {
+  const tmp = 刀tmp("跑批锁-测试-");
+  try {
+    const 路径 = path.join(tmp, "跑批锁.json");
+    const a = 取跑批锁({ 锁路径: 路径 });
+    assert.equal(a.已取, true);
+    const 锁文 = JSON.parse(fs.readFileSync(路径, "utf8"));
+    assert.equal(锁文.pid, process.pid);
+    assert.ok(锁文.启动时刻, "锁须含启动时刻");
+    const b = 取跑批锁({ 锁路径: 路径 });
+    assert.equal(b.已取, false);
+    assert.equal(b.旧pid, process.pid);
+    assert.equal(进程在跑(process.pid), true);
+    assert.equal(释跑批锁(a), true);
+    assert.equal(fs.existsSync(路径), false);
+    const c = 取跑批锁({ 锁路径: 路径 });
+    assert.equal(c.已取, true);
+    assert.equal(释跑批锁(c), true);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test("跑批单实例锁：pid 已不在 → 过期接管；释锁不删已接管为别人的锁", () => {
+  const tmp = 刀tmp("跑批锁过期-");
+  try {
+    const 路径 = path.join(tmp, "跑批锁.json");
+    const 子 = spawnSync(process.execPath, ["-e", ""]);
+    assert.ok(子.pid, "须拿到已退出子进程 pid");
+    fs.writeFileSync(路径, JSON.stringify({ pid: 子.pid, 启动时刻: "2026-12-11T00:00:00.000Z" }) + "\n", "utf8");
+    assert.equal(进程在跑(子.pid), false);
+    const r = 取跑批锁({ 锁路径: 路径 });
+    assert.equal(r.已取, true);
+    assert.equal(r.过期接管, true);
+    assert.equal(r.旧pid, 子.pid);
+    assert.equal(JSON.parse(fs.readFileSync(路径, "utf8")).pid, process.pid);
+    // 文件已被改成别人的锁：释锁不许删
+    fs.writeFileSync(路径, JSON.stringify({ pid: 子.pid + 1, 启动时刻: "x" }) + "\n", "utf8");
+    assert.equal(释跑批锁(r), false);
+    assert.equal(fs.existsSync(路径), true);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test("跑批 CLI 锁：活 pid 锁在时真跑与 --续交接 被拒（非0、不跑步），--干跑 豁免", () => {
+  const tmp = 刀tmp("跑批锁CLI-");
+  try {
+    const 锁路径 = path.join(tmp, "跑批锁.json");
+    fs.writeFileSync(锁路径, JSON.stringify({ pid: process.pid, 启动时刻: "2026-12-11T00:00:00.000Z" }) + "\n", "utf8");
+    const 跑 = (参数们) => spawnSync(process.execPath, [path.join(__dirname, "每日巡检跑批.cjs"), ...参数们], { encoding: "utf8", env: { ...process.env, XUNJIAN_PAOBI_LOCK: 锁路径 } });
+    const 被拒 = 跑(["--单步", "ERP未审核"]);
+    assert.equal(被拒.status, 1);
+    assert.match(`${被拒.stdout}`, new RegExp(`已有跑批在跑 pid=${process.pid}`));
+    assert.doesNotMatch(`${被拒.stdout}`, /▶/);
+    const 续交接被拒 = 跑(["--续交接"]);
+    assert.equal(续交接被拒.status, 1);
+    assert.match(`${续交接被拒.stdout}`, /已有跑批在跑 pid=/);
+    const 干跑结果 = 跑(["--干跑", "--单步", "ERP未审核"]);
+    assert.doesNotMatch(`${干跑结果.stdout}`, /已有跑批在跑 pid=/);
+    assert.equal(干跑结果.status, 0);
+    assert.equal(JSON.parse(fs.readFileSync(锁路径, "utf8")).pid, process.pid); // 活锁分毫未动
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test("跑批报告分名：全量写 canonical，单步/棒/从步带范围后缀不覆写 canonical；落盘原子无残件", () => {
+  const tmp = 刀tmp("跑批报告-测试-");
+  try {
+    assert.equal(跑批报告文件名({}, "20261211"), "跑批-20261211.json");
+    assert.equal(跑批报告文件名({ 棒: "全" }, "20261211"), "跑批-20261211.json");
+    assert.equal(跑批报告文件名({ 棒: "全", 单步: "ERP未审核" }, "20261211"), "跑批-20261211-单步-ERP未审核.json");
+    assert.equal(跑批报告文件名({ 棒: "1" }, "20261211"), "跑批-20261211-棒1.json");
+    assert.equal(跑批报告文件名({ 棒: "全", 从: "补差表" }, "20261211"), "跑批-20261211-从-补差表.json");
+    const 单步路径 = 写跑批报告({ 步数: 1 }, { 棒: "全", 单步: "ERP未审核" }, { 报告根: tmp, 日串: "20261211" });
+    assert.equal(fs.existsSync(path.join(tmp, "跑批-20261211.json")), false, "部分跑不许覆写 canonical");
+    assert.deepEqual(JSON.parse(fs.readFileSync(单步路径, "utf8")), { 步数: 1 });
+    const 全量路径 = 写跑批报告({ 步数: 16 }, { 棒: "全" }, { 报告根: tmp, 日串: "20261211" });
+    assert.equal(fs.existsSync(全量路径), true);
+    const 前原文 = fs.readFileSync(全量路径, "utf8");
+    写跑批报告({ 步数: 1 }, { 棒: "全", 单步: "补差表" }, { 报告根: tmp, 日串: "20261211" });
+    assert.equal(fs.readFileSync(全量路径, "utf8"), 前原文);
+    assert.deepEqual(fs.readdirSync(tmp).filter((f) => f.includes(".tmp-")), [], "原子写不留 tmp 残件");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test("记录证据：同路径已存在不覆写（wx，谁先落谁赢），返回已存在跳过", () => {
+  const tmp = 刀tmp("记录证据-测试-");
+  try {
+    const 根 = path.join(tmp, "证据");
+    const a = 记一条({ 编号: 3, 日期: "2026-12-04", 结果: "1 条", 证据根: 根 });
+    assert.equal(a.已存在跳过, undefined);
+    const b = 记一条({ 编号: 3, 日期: "2026-12-04", 结果: "999 条", 证据根: 根 });
+    assert.equal(b.已存在跳过, true);
+    assert.equal(b.路径, a.路径);
+    assert.equal(JSON.parse(fs.readFileSync(a.路径, "utf8")).结果, "1 条");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });

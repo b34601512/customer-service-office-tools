@@ -99,17 +99,17 @@ function 文件名(编号, 日期) {
   return `${String(编号).padStart(2, "0")}-${净 || "项"}.json`;
 }
 
-function 证据路径(编号, 日期 = 本地日()) {
-  return path.join(证据根, 日期, 文件名(编号, 日期));
+function 证据路径(编号, 日期 = 本地日(), 根 = 证据根) {
+  return path.join(根, 日期, 文件名(编号, 日期));
 }
 
-function 记一条({ 编号, 日期 = 本地日(), 结果, 明细, 去向, 证据, 退出码 }) {
+function 记一条({ 编号, 日期 = 本地日(), 结果, 明细, 去向, 证据, 退出码, 证据根: 注入根 }) {
   if (!编号) throw new Error("缺 --项 <编号>");
   // 结果必须有：空着等于没记（0 条也要写「0 条」，不能空）
   if (结果 === undefined || String(结果).trim() === "") {
     throw new Error("缺 --结果（例如 --结果 \"0 条\"）；0 条也必须写明，不能留空");
   }
-  const p = 证据路径(编号, 日期);
+  const p = 证据路径(编号, 日期, 注入根);
   fs.mkdirSync(path.dirname(p), { recursive: true });
   const 记 = {
     编号: Number(编号),
@@ -122,7 +122,13 @@ function 记一条({ 编号, 日期 = 本地日(), 结果, 明细, 去向, 证�
     证据: 证据 ? String(证据) : "",
     退出码: 退出码 === undefined || 退出码 === "" ? null : Number(退出码),
   };
-  fs.writeFileSync(p, JSON.stringify(记, null, 1) + "\n", "utf8");
+  // flag wx：路径已存在不覆写（对齐每日巡检跑批 写步证据 的 wx 语义，谁先落谁赢；防手工补记盖掉跑批摘录）
+  try {
+    fs.writeFileSync(p, JSON.stringify(记, null, 1) + "\n", { encoding: "utf8", flag: "wx" });
+  } catch (e) {
+    if (e && e.code === "EEXIST") return { 路径: p, 记, 已存在跳过: true };
+    throw e;
+  }
   // 只有记「今天」的证据才刷今天的核验快照；补记历史日期不去动今天的界面数字。
   if (日期 === 本地日()) 刷核验快照();
   return { 路径: p, 记 };
@@ -178,7 +184,7 @@ function main() {
     process.exit(2);
   }
 
-  const { 路径, 记 } = 记一条({
+  const { 路径, 记, 已存在跳过 } = 记一条({
     编号,
     结果: 取("--结果"),
     明细: 取("--明细"),
@@ -186,6 +192,11 @@ function main() {
     证据: 取("--证据"),
     退出码: 取("--退出码"),
   });
+  if (已存在跳过) {
+    console.log(`已存在跳过（不覆写）：${记.编号} ${记.名}　${记.结果}`);
+    console.log(`  ${路径}`);
+    return;
+  }
   console.log(`✔ 已记 ${记.编号} ${记.名}　${记.结果}`);
   console.log(`  ${路径}`);
 }
