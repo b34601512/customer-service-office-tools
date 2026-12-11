@@ -74,9 +74,9 @@ const 薄壳根 = path.join(__dirname, '..', '..');
 // 全撤走则明确 skip（别让一个已撤项目把全量测试永远钉红）。
 const 薄壳 = [
   '22.后台售后服务单分析/src/engine/browser.js',
-  '24.平台退款复查/src/engine/browser.js',
-  '25.京东换货登记核查/src/engine/browser.js',
-  '26.后台申诉/src/engine/browser.js',
+  '平台退款复查/src/engine/browser.js',
+  '京东换货登记核查/src/engine/browser.js',
+  '后台申诉/src/engine/browser.js',
 ].filter((f) => fs.existsSync(path.join(薄壳根, f)));
 
 test('反向断言：现有项目的 engine/browser.js 只能是薄壳（不许再自带拉起逻辑）', {

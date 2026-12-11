@@ -1,12 +1,12 @@
 // W51（2026-12-05）：1号 是 TUI＋后台督办两半，少一半不许再说「已经在跑，不动它」。
-// 这里只测纯判据和文案，不查真进程（真帧另跑 `--查 1号 --json` 记回执）。
+// 这里只测纯判据和文案，不查真进程（真帧另跑 `--查 客服超时督办 --json` 记回执）。
 const test = require("node:test");
 const assert = require("node:assert");
 
 const 起TUI = require("../起TUI.cjs");
 const 巡检单 = require("../巡检单.cjs");
 
-const 条目 = 起TUI.找条目("1号");
+const 条目 = 起TUI.找条目("客服超时督办");
 
 /** 用假的进程命中喂 查活，不跑 PowerShell */
 function 造查(在们) {
@@ -48,12 +48,12 @@ test("W51 ③ 两半都没有 → 照旧「没在跑」", () => {
   assert.equal(查.全在, false);
   assert.equal(查.半, false);
   assert.equal(查.活, false);
-  assert.equal(起TUI.在跑话(条目, 查), "1号 没在跑");
+  assert.equal(起TUI.在跑话(条目, 查), "客服超时督办 没在跑");
 });
 
 test("W51 认进程全部 优先于旧的 认进程，旧条目继续用单串", () => {
   assert.deepEqual(起TUI.认串们(条目), ["startControlCenter.js", "src/main.js run"]);
-  assert.deepEqual(起TUI.认串们(起TUI.找条目("5号")), ["cli.py"]);
+  assert.deepEqual(起TUI.认串们(起TUI.找条目("电话漏接分析")), ["cli.py"]);
 });
 
 test("W51 斜杠方向不误判：src/main.js run 对得上实际 src\\main.js run", () => {

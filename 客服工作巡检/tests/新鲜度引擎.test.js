@@ -106,9 +106,9 @@ test("#926 扫描快照缓存：清缓存() 前不重扫目录、清后见新 mt
   }
 });
 
-test("总巡检TUI包含5列与新鲜度渲染不报错", () => {
+test("总巡检TUI包含4列与新鲜度渲染不报错", () => {
   const w = 算列宽(120);
-  assert.equal(w.列数, 5);
+  assert.equal(w.列数, 4);
   assert.equal(w.鲜, 14);
   const 页 = 造清单页();
   const app = { columns: 120, contentHeight: 35, 选中: 0, 提示: "", 相位: 0, running: false };

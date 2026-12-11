@@ -11,14 +11,14 @@ const 项详情 = require("./项详情");
 
 // ── 1号（15）：TUI 在跑 1 格 + 后台督办在跑 1 格 = 2 格
 // W51（2026-12-05）：判据真源在 起TUI.json 的「认进程全部」（两段都要活），这里只取结果，
-// 不再自己拿「TUI 在」当「1号 在跑」。查一次走 起TUI --查 1号 --json，不再分别跑两条 PowerShell。
+// 不再自己拿「TUI 在」当「1号 在跑」。查一次走 起TUI --查 客服超时督办 --json，不再分别跑两条 PowerShell。
 let 一号缓存 = null;
 function 进度_1号() {
   if (!一号缓存) return { 分子: null, 分母: 2, 文: "查询中", 说明: "正在查 1号 TUI/后台督办" };
   return 一号缓存;
 }
 
-/** 把 起TUI --查 1号 --json 的段变成总看板能显示的两半（纯函数，测试不跑 PowerShell） */
+/** 把 起TUI --查 客服超时督办 --json 的段变成总看板能显示的两半（纯函数，测试不跑 PowerShell） */
 function 拼一号状态(段们) {
   const 段 = Array.isArray(段们) ? 段们 : [];
   const 找 = (正) => 段.find((x) => 正.test(String((x && x.特征) || ""))) || null;
@@ -49,7 +49,7 @@ function 刷新_1号(回调) {
   };
   execFile(
     process.execPath,
-    ["D:/桌面/木婉清/工具/起TUI.cjs", "--查", "1号", "--json"],
+    ["D:/桌面/木婉清/工具/起TUI.cjs", "--查", "客服超时督办", "--json"],
     { encoding: "utf8", timeout: 90000 },
     (错, 出) => {
       if (错) {
@@ -71,7 +71,7 @@ function 进度_9号() {
   const 日 = 今天();
   const 停 = require("./检测").九号停更原因(日);
   if (停) return { 分子: null, 分母: null, 文: "N/A", 说明: 停 };
-  const 报表 = "D:/硅基公司/员工/03.巡检员·霍青桐/专项/9.客服数据自动更新/outputs/报表";
+  const 报表 = "D:/硅基公司/员工/03.巡检员·霍青桐/专项/客服数据自动更新/outputs/报表";
   const 今日图 = path.join(报表, 日.replace(/-/g, ""));
   if (!fs.existsSync(今日图)) return null;
   const 图数 = fs.readdirSync(今日图).filter((f) => f.endsWith(".png")).length;
@@ -83,7 +83,7 @@ function 进度_9号() {
 
 // ── 5号（1）：今天/昨天排队呼损条数（读 query_queue_loss.py 的报告）
 function 进度_5号() {
-  const 目 = "D:/硅基公司/员工/03.巡检员·霍青桐/专项/5.电话漏接分析/电话漏接分析后台/runtime";
+  const 目 = "D:/硅基公司/员工/03.巡检员·霍青桐/专项/电话漏接分析/电话漏接分析后台/runtime";
   const 词 = path.join(目, `queue_loss_report_${今天().replace(/-/g, "")}.txt`);
   if (!fs.existsSync(词)) return null;
   const 文 = fs.readFileSync(词, "utf8");
@@ -165,7 +165,7 @@ function 进度_改单() {
 //   清单逐行带核对结论（能勾：…/真未退回/非主单：…/未核：…），数「真未退回」前缀行；
 //   旧顶层分类数组只作清单缺失时的兜底。改前这里还按旧文件名「交接表-核对-」找文件、数旧顶层数组，恒读不到。
 function 进度_交接表(选项 = {}) {
-  const 导入 = 选项.导入路径 || "D:/硅基公司/员工/06.电商店铺后台专员·骆冰/专项/30.检查交接跟进表/runtime/state/京东仓退货数据-导入状态.json";
+  const 导入 = 选项.导入路径 || "D:/硅基公司/员工/06.电商店铺后台专员·骆冰/专项/检查交接跟进表/runtime/state/京东仓退货数据-导入状态.json";
   const 日 = 今天();
   try {
     const j = JSON.parse(fs.readFileSync(导入, "utf8"));
@@ -299,7 +299,7 @@ function 今日json(目录, 前缀) {
 //   说明文带快照现成的 有漏店数/待商家动作数与金额，字段缺了写「?」，不拿别的数顶。
 function 进度_22号(选项 = {}) {
   try {
-    const 模 = 选项.模 || require("D:/硅基公司/员工/06.电商店铺后台专员·骆冰/专项/22.后台售后服务单漏处理检查项目/tui/数据快照.js");
+    const 模 = 选项.模 || require("D:/硅基公司/员工/06.电商店铺后台专员·骆冰/专项/后台售后服务单漏处理检查项目/tui/数据快照.js");
     const 快 = 选项.快照 || 模.读快照();
     const 统 = (快 && 快.统计) || {};
     const 明细 = 快 && Array.isArray(快.明细) ? 快.明细 : null;
@@ -348,7 +348,7 @@ function 进度_发票(选项 = {}) {
     //   今天 05 号还没跑只读同步时也会算出「需人工 0」，于是一按 j（重新渲染）就冒绿 ●。
     //   先认今天的同步留档：文件不在＝今天没跑，返 null 让界面画「—」，绝不拿旧数据报平安。
     const 留档目录 =
-      选项.留档目录 || "D:/硅基公司/员工/05.发票专员·李沅芷/专项/2.发票自动化/runtime";
+      选项.留档目录 || "D:/硅基公司/员工/05.发票专员·李沅芷/专项/发票自动化/runtime";
     const 日 = 选项.日期 || 今天().replace(/-/g, "");
     const 留档 = path.join(留档目录, `同步留档-${日}.jsonl`);
     if (!fs.existsSync(留档)) {
@@ -361,7 +361,7 @@ function 进度_发票(选项 = {}) {
         说明: `今天还没跑发票只读同步（同步留档-${日}.jsonl 不存在）；05号跑完才有今天的待办口径`,
       };
     }
-    const 模 = require("D:/硅基公司/员工/05.发票专员·李沅芷/专项/2.发票自动化/tui/登记总览数据");
+    const 模 = require("D:/硅基公司/员工/05.发票专员·李沅芷/专项/发票自动化/tui/登记总览数据");
     const 待 = 模.读取待办发票();
     const 条目 = 模.读取待登记条目();
     const 视图 = 模.构建登记验收视图({ 发票: 待.发票, 待登记条目: 条目, 核对: 模.读取核对缓存() });

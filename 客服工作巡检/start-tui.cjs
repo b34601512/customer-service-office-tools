@@ -2,7 +2,7 @@
 //
 // 为什么不是直接 require 那个界面：WMI 拉起的进程没有控制台，TUI 拿不到 TTY 会立刻退出。
 // 所以这里只负责「开一个真窗口」：优先 Windows Terminal（独立新窗口），没有 wt 就用最大化 cmd 控制台。
-// 照 5号 启动/起5号.cjs 的做法：整条参数串传、标题/路径自己带引号
+// 照电话漏接分析启动/起电话漏接分析.cjs 的做法：整条参数串传、标题/路径自己带引号
 //（PowerShell 5.1 的 Start-Process -ArgumentList 数组会按空格拼串、不给元素加引号）。
 const { spawnSync } = require("node:child_process");
 const path = require("node:path");

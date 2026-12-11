@@ -34,7 +34,7 @@ const 等 = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function 找Playwright() {
   const 候选 = [
-    "D:/硅基公司/员工/05.发票专员·李沅芷/专项/2.发票自动化/3.通用发票下载中心/node_modules/playwright",
+    "D:/硅基公司/员工/05.发票专员·李沅芷/专项/发票自动化/3.通用发票下载中心/node_modules/playwright",
     "D:/硅基公司/员工/03.巡检员·霍青桐/专项/ERP未审核检查/node_modules/playwright",
   ];
   for (const p of 候选) if (fs.existsSync(p)) return require(p);

@@ -27,7 +27,7 @@ const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
 
-const 她项目 = "D:/硅基公司/员工/05.发票专员·李沅芷/专项/2.发票自动化";
+const 她项目 = "D:/硅基公司/员工/05.发票专员·李沅芷/专项/发票自动化";
 const 抖音项目 = path.join(她项目, "6.抖音发票回传");
 const { 创建抖音账号浏览器上下文 } = require(path.join(抖音项目, "src/browser/douyinBrowserContext"));
 const { 读取店铺配置 } = require(path.join(抖音项目, "src/store/storeConfigService"));

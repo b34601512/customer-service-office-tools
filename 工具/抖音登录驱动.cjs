@@ -22,7 +22,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const 她项目 = "D:/硅基公司/员工/05.发票专员·李沅芷/专项/2.发票自动化/6.抖音发票回传";
+const 她项目 = "D:/硅基公司/员工/05.发票专员·李沅芷/专项/发票自动化/6.抖音发票回传";
 const { 创建抖音账号浏览器上下文 } = require(path.join(她项目, "src/browser/douyinBrowserContext"));
 const { 读取店铺配置 } = require(path.join(她项目, "src/store/storeConfigService"));
 
@@ -64,7 +64,7 @@ async function 真的登录了吗(页, 店铺) {
 
 // 2026-11-13 加：任意项目用自己的资料目录也能登（不让各项目共用一个 profile）
 async function 直接开指定目录(目录) {
-  const 中心 = "D:/硅基公司/员工/05.发票专员·李沅芷/专项/2.发票自动化/3.通用发票下载中心";
+  const 中心 = "D:/硅基公司/员工/05.发票专员·李沅芷/专项/发票自动化/3.通用发票下载中心";
   const { chromium } = require(path.join(中心, "node_modules/playwright"));
   fs.mkdirSync(目录, { recursive: true });
   return chromium.launchPersistentContext(目录, {

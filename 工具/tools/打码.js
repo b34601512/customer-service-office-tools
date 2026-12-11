@@ -19,8 +19,8 @@ const 文本后缀 = /\.(md|json|jsonl|js|cjs|py|txt|yml|yaml|ps1|bat)$/i;
 function 读名单() {
   const 名 = new Set();
   const 候选 = [
-    path.join(仓库根, '28.排班与派活', 'project-config', '排班值班配置.json'),
-    path.join(仓库根, '28.排班与派活', 'project-config', '排班值班配置.example.json'),
+    path.join(仓库根, '排班与派活', 'project-config', '排班值班配置.json'),
+    path.join(仓库根, '排班与派活', 'project-config', '排班值班配置.example.json'),
   ];
   for (const p of 候选) {
     try {

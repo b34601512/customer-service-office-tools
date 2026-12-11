@@ -17,7 +17,7 @@ const 发货群说明 = "手工检查：搜「强制」、无重复发货且没�
 // 温青青项回车去向链接的唯一真源：她项目本机配置 kdocs-links.local.json 的 huaihuaDuijieTable。
 //   读不到/不是金山链接时只写表名 + 「待补链接」，绝不编网址。
 const 温青青配置路径 =
-  "D:/硅基公司/员工/30.京东换货防重复专员·温青青/专项/25.京东换货登记核查/project-config/kdocs-links.local.json";
+  "D:/硅基公司/员工/30.京东换货防重复专员·温青青/专项/京东换货登记核查/project-config/kdocs-links.local.json";
 
 function 取温青青对接表链接(配置路径 = 温青青配置路径) {
   try {
