@@ -45,6 +45,10 @@ const 一号 = 根("接待量_一号根", "D:/硅基公司/员工/03.巡检员·
 const 九号明细 = "D:/桌面/办公文件/客服数据复盘/客服数据总表.xlsx"; // 9号 报表唯一数据源（报表引擎/数据源.cjs 的默认xlsx源）
 const 九号快照目录 = path.join(九号, "outputs/报表/快照");
 const 五号下载目录 = path.join(五号, "downloads");
+// 座席映射真源（唯一一份，不在本件另抄内容）：5 号电话漏接分析后台/agent_mapping.json，与 downloads 同根。
+//   2026-12-11 老板令两处同改同一规则：9 号 src/cli/tui/pages/reports.js 的 读400电话按人 与本件 读电话 互引，
+//   同读这一份映射、同走「分机归一→查映射→实际人」；测试用 读电话 第四参注入临时 fixture，不碰真文件。
+const 座席映射文件 = path.join(五号, "agent_mapping.json");
 const 一号会话目录 = path.join(一号, "runtime/session-stats");
 const XLSX = path.join(九号, "node_modules/xlsx"); // 复用 9号 装好的 xlsx，不另装依赖
 
@@ -90,6 +94,48 @@ function 归名(s) {
     .replace(/[（(][^）)]*[）)]\s*$/, "")
     .replace(/\s+/g, "")
     .trim();
+}
+function 归一分机(原文) {
+  // 照 5 号 missed_call_backend/normalizers.py:17-26 normalize_agent_extension：去非数字；
+  //   11 位 1 开头保留全号；否则 >4 位取末 4 位；≤4 位原样（空→空）。Excel 数值格先取整再转串。
+  //   与 9 号 reports.js 同名同义，两处别各改一套（见上方「座席映射真源」互引）。
+  const s =
+    typeof 原文 === "number" && Number.isFinite(原文)
+      ? String(Math.trunc(原文))
+      : String(原文 == null ? "" : 原文);
+  const digits = s.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("1")) return digits;
+  if (digits.length > 4) return digits.slice(-4);
+  return digits;
+}
+function 读座席映射(文件) {
+  // 运行时读真源文件；结构照 5 号 state_store.load_agent_mapping：{mappings:{分机:姓名}}，兼容整表直写一种形状。
+  // 读不到/解析失败 → 回退姓名直读（空映射），不整块缺数；回退原因写进口径（见 读电话 末尾），不静默假装归并成功。
+  try {
+    const payload = JSON.parse(fs.readFileSync(文件, "utf8").replace(/^\uFEFF/, ""));
+    const 表 =
+      payload && typeof payload === "object" && !Array.isArray(payload) && "mappings" in payload ? payload.mappings : payload;
+    if (!表 || typeof 表 !== "object" || Array.isArray(表)) throw new Error("mappings 必须是对象");
+    const 映射 = new Map();
+    for (const [k, v] of Object.entries(表)) {
+      const 键 = 归一分机(k);
+      const 名 = String(v == null ? "" : v).trim();
+      if (键 && 名) 映射.set(键, 名);
+    }
+    return { 映射, 回退原因: null };
+  } catch (e) {
+    return {
+      映射: new Map(),
+      回退原因: `座席映射文件读不到/解析失败（${路(文件)}：${e.message}），回退姓名直读、未按分机归并`,
+    };
+  }
+}
+function 按分机归人(分机原文, 姓名原文, 映射表) {
+  // 照 5 号 state_store.py:166-170 map_agent_name：命中用映射名（实际的人）；未命中保留座席姓名原文（归名规则不变）。
+  //   双空兜底沿用本件既有「（未标注座席）」（不用 5 号页的「未填写」）。映射为空（回退）时同走姓名直读。
+  const 键 = 归一分机(分机原文);
+  if (键 && 映射表 && 映射表.has(键)) return 映射表.get(键);
+  return 归名(姓名原文) || "（未标注座席）";
 }
 function 取岗位(原文, 表里岗位) {
   if (表里岗位) return String(表里岗位).trim();
@@ -349,21 +395,22 @@ function 读直接接待(窗, 缺口) {
 
 // ── 维度二/三：电话漏接（5号 呼入明细 / 呼出明细）────────────────────────
 // 选文件：必须「一份表同时覆盖整个窗口」，否则不拼（拼两份会重复计数）。
-function 选报表(前缀, 窗, 缺口, 维度) {
-  if (!fs.existsSync(五号下载目录)) {
-    缺口.push(`${维度}：5号 downloads 目录不存在（${路(五号下载目录)}），需 5号/霍青桐确认项目是否搬走`);
+function 选报表(前缀, 窗, 缺口, 维度, 目录Override) {
+  const 目录 = 目录Override || 五号下载目录;
+  if (!fs.existsSync(目录)) {
+    缺口.push(`${维度}：5号 downloads 目录不存在（${路(目录)}），需 5号/霍青桐确认项目是否搬走`);
     return null;
   }
-  const 全部 = fs.readdirSync(五号下载目录).filter((f) => f.startsWith(前缀) && /\.(xls|xlsx)$/i.test(f));
+  const 全部 = fs.readdirSync(目录).filter((f) => f.startsWith(前缀) && /\.(xls|xlsx)$/i.test(f));
   const 有区间 = [];
   for (const f of 全部) {
     const m = f.match(/(\d{4})(\d{2})(\d{2})--(\d{4})(\d{2})(\d{2})/);
     if (!m) continue;
     有区间.push({
-      文件: path.join(五号下载目录, f),
+      文件: path.join(目录, f),
       起: `${m[1]}-${m[2]}-${m[3]}`,
       止: `${m[4]}-${m[5]}-${m[6]}`,
-      mtime: 取mtime(path.join(五号下载目录, f)) || 0,
+      mtime: 取mtime(path.join(目录, f)) || 0,
     });
   }
   const 覆盖 = 有区间.filter((x) => x.起 <= 窗.起 && 窗.止 <= x.止);
@@ -381,7 +428,7 @@ function 选报表(前缀, 窗, 缺口, 维度) {
   return 覆盖[0];
 }
 
-function 读电话(窗, 键, 缺口) {
+function 读电话(窗, 键, 缺口, 选项) {
   const 前缀 = 键 === "接听" ? "呼入明细" : "呼出明细";
   const 名 = 键 === "接听" ? "电话接听" : "电话外呼";
   const 时间列 = 键 === "接听" ? "呼入时间" : "呼出时间";
@@ -395,11 +442,14 @@ function 读电话(窗, 键, 缺口) {
     _自然日: true,
     口径:
       键 === "接听"
-        ? "5号 呼入明细 行数（一行＝一通已接通来电，含座席姓名空的行）；呼损明细不并入（5号 analysis.py 口径：合计＝呼入+呼出）"
-        : "5号 呼出明细 行数（一行＝一次外呼，含未接通：通话时长 00:00:00）",
+        ? "5号 呼入明细 行数（一行＝一通已接通来电，含座席姓名空的行）；按人＝座席分机归一查5号座席映射归人（命中用实际人映射名，未命中保座席姓名，双空记（未标注座席））；呼损明细不并入（5号 analysis.py 口径：合计＝呼入+呼出）"
+        : "5号 呼出明细 行数（一行＝一次外呼，含未接通：通话时长 00:00:00）；按人＝座席分机归一查5号座席映射归人（命中用实际人映射名，未命中保座席姓名，双空记（未标注座席））",
   };
 
-  const 选中 = 选报表(前缀, 窗, 缺口, 名);
+  const 下载目录 = (选项 && 选项.下载目录) || 五号下载目录;
+  const 映射文件 = (选项 && 选项.映射文件) || 座席映射文件;
+  const 映射件 = 读座席映射(映射文件);
+  const 选中 = 选报表(前缀, 窗, 缺口, 名, 下载目录);
   if (!选中) return 结果;
 
   const X = 加载xlsx();
@@ -421,6 +471,7 @@ function 读电话(窗, 键, 缺口) {
   const 头 = 表[0] || [];
   const i时间 = 头.indexOf(时间列);
   const i座席 = 头.findIndex((h) => String(h).includes("座席姓名") || String(h).includes("坐席姓名"));
+  const i分机 = 头.findIndex((h) => String(h).includes("座席分机") || String(h).includes("坐席分机"));
   if (i时间 < 0) {
     缺口.push(`${名}：${path.basename(选中.文件)} 找不到「${时间列}」列，表头可能变了，需 5号/霍青桐确认`);
     return 结果;
@@ -431,11 +482,11 @@ function 读电话(窗, 键, 缺口) {
     return d >= 窗.起 && d <= 窗.止;
   });
   const 人 = new Map();
-  let 无座席 = 0;
+  let 未归人 = 0;
   for (const r of 当日) {
-    const 原 = String((i座席 >= 0 && r[i座席]) || "").trim();
-    if (!原) 无座席 += 1;
-    记账(人, 归名(原) || "（未标注座席）", 1, "");
+    const 名归人 = 按分机归人(i分机 >= 0 ? r[i分机] : "", (i座席 >= 0 && r[i座席]) || "", 映射件.映射);
+    if (名归人 === "（未标注座席）") 未归人 += 1;
+    记账(人, 名归人, 1, "");
   }
 
   // 窗口末尾是不是「还没过完」：报表覆盖到该日 ≠ 该日已结束。
@@ -462,7 +513,8 @@ function 读电话(窗, 键, 缺口) {
       结果.口径 += `；其中接通 ${接通} 通，未接通 ${当日.length - 接通} 通`;
     }
   }
-  if (无座席) 结果.口径 += `；其中 ${无座席} 行座席姓名为空（计入合计，不归人）`;
+  if (映射件.回退原因) 结果.口径 += `；${映射件.回退原因}`;
+  if (未归人) 结果.口径 += `；其中 ${未归人} 行分机未命中座席映射且座席姓名为空（计入合计，记「（未标注座席）」）`;
   if (未完)
     缺口.push(
       `${名}：报表是 ${时刻(选中.mtime)} 下载的（≤ 窗口末日 ${窗.止}），${窗.止} 那天只到那一刻，值偏少`,
@@ -934,6 +986,9 @@ module.exports = {
   读小蟹,
   判一致,
   归名,
+  归一分机,
+  读座席映射,
+  按分机归人,
   序列号转日期,
   是日期,
   区间信息,
