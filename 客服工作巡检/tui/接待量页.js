@@ -30,7 +30,7 @@ const { spawn } = require("node:child_process");
 
 const 共享 = "D:/硅基公司/共享/工具/tui";
 const { 着色 } = require(path.join(共享, "ansi.js"));
-const { 显示宽度, 右侧补齐, 左侧补齐 } = require(path.join(共享, "width.js"));
+const { 显示宽度, 右侧补齐, 左侧补齐, 适配宽度 } = require(path.join(共享, "width.js"));
 const { 状态色 } = require("./颜色");
 const { 折行 } = require("./文本");
 
