@@ -48,8 +48,10 @@ test("配置读写与三色新鲜度计算", () => {
     assert.ok(bar.includes("新鲜度"));
     assert.ok(bar.includes("2分"));
 
+    // v2（2026-12-10）：清单格只出最后跑日期（YYYY-MM-DD），没跑过出「—」，不再拼相对时间/周期后缀
     const cell = 引擎.渲染清单格(999, now, tmp);
-    assert.ok(cell.文.includes("/2分"));
+    assert.equal(cell.文, "—", "999 无产物，最后跑日期应为 —（不再是相对时间+周期后缀）");
+    assert.equal(引擎.格式化日期(0), "—");
   } finally {
     if (fs.existsSync(tmp)) fs.unlinkSync(tmp);
   }
@@ -111,5 +113,5 @@ test("总巡检TUI包含5列与新鲜度渲染不报错", () => {
   const 页 = 造清单页();
   const app = { columns: 120, contentHeight: 35, 选中: 0, 提示: "", 相位: 0, running: false };
   const 行们 = 页.render(app);
-  assert.ok(行们.some((l) => l.includes("数据新鲜度")));
+  assert.ok(行们.some((l) => l.includes("最后跑日期")));
 });

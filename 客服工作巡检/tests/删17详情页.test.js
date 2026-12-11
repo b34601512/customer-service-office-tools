@@ -44,12 +44,13 @@ function 写夹具快照(内容) {
   };
 }
 
-function 造app(编号) {
-  const { 读总览 } = require("../tui/读巡检单");
+// v2 三分类后 17 在每周页：造app 按频次给选中序（周页只有 17，选中=页内序；每日样本仍走全量序兼容）
+function 造app(编号, 频次 = "每日") {
+  const { 读总览, 按频次 } = require("../tui/读巡检单");
   const 总览 = 读总览();
   return {
     总览,
-    选中: 总览.明细.findIndex((x) => x.编号 === 编号),
+    选中: 按频次(总览, 频次).明细.findIndex((x) => x.编号 === 编号),
     提示: "",
     弹窗: null,
     详情: null,
@@ -137,20 +138,20 @@ test("删17详情页：没有 results 时退 summary 同前缀键；两样都没
 });
 
 test("删17详情页：回车/F4/数字键选 17 都留首页，只给金山表提示", () => {
-  const 页 = 总看板TUI.造清单页();
+  const 页 = 总看板TUI.造清单页("每周");
 
-  let app = 造app(17);
+  let app = 造app(17, "每周");
   页.handleKey("enter", app);
   assert.equal(app.详情, null, "回车项17不许再进详情页");
   assert.match(app.提示, 金山提示, "回车项17提示须含金山链接");
 
-  app = 造app(17);
+  app = 造app(17, "每周");
   页.handleKey("f4", app);
   assert.equal(app.弹窗, null, "F4项17不许再弹明细弹窗");
   assert.equal(app.详情, null);
   assert.match(app.提示, 金山提示);
 
-  app = 造app(17);
+  app = 造app(17, "每周");
   const 项序 = app.选中;
   app.选中 = 0;
   页.handleKey(总看板TUI.项按键(项序), app);
@@ -163,19 +164,19 @@ test("删17详情页：首页渲染含待办数字3与风险/待核细项，选�
   const 夹具 = 写夹具快照(非零夹具);
   try {
     进度.清缓存();
-    const { 读总览 } = require("../tui/读巡检单");
+    const { 读总览, 按频次 } = require("../tui/读巡检单");
     const 总览 = 读总览();
     const app = {
       columns: 170,
       rows: 60,
       contentHeight: 60,
-      选中: 总览.明细.findIndex((x) => x.编号 === 17),
+      选中: 按频次(总览, "每周").明细.findIndex((x) => x.编号 === 17),
       提示: "",
       相位: 0,
       总览,
       requestRender() {},
     };
-    const 帧 = 去色(总看板TUI.造清单页().render(app).join("\n"));
+    const 帧 = 去色(总看板TUI.造清单页("每周").render(app).join("\n"));
     assert.match(帧, /天猫退款申诉检查[^\n]*│\s*3\s*│/, "项17行右侧主管待办格应是风险＋待核数 3");
     assert.match(帧, 金山提示, "选中项17时状态区应指金山表");
     assert.match(帧, /风险 1、待核 2、安全 2/, "细项计数仍在首页进度说明文");
@@ -187,20 +188,21 @@ test("删17详情页：首页渲染含待办数字3与风险/待核细项，选�
   // F6 路径保留、17 号登记口径不变（本就没登记只读命令）：直说去专项重跑，不真跑、不假装跑了。
   assert.equal(重跑命令.有命令(17), false, "17 号不登记只读重跑命令（要开浏览器插旗）");
   assert.match(重跑命令.脚本问题(17), /没登记只读重跑命令/);
-  const 页 = 总看板TUI.造清单页();
-  let app = 造app(17);
+  const 页 = 总看板TUI.造清单页("每周");
+  let app = 造app(17, "每周");
   页.handleKey("f6", app);
   assert.equal(app.详情, null);
   assert.ok(!app.重跑中, "没登记命令时 F6 不许起重跑");
   assert.match(app.提示, /没登记只读重跑命令/);
 
-  // 首页 ↑↓ / F5 不误伤（详情页专属键才随页消失）：回车 17 留首页后 ↓ 仍走清单（末项回绕）、F5 仍重读清提示。
-  app = 造app(17);
+  // 首页 ↑↓ / F5 不误伤（详情页专属键才随页消失）：回车 17 留首页后 ↓ 仍走清单、F5 仍重读清提示。
+  //   2026-12-10 界面接入棒后周页可选行=真实17+6占位共7行，↓ 从17行进到首占位行（旧「仅1项自回绕0」作废）。
+  app = 造app(17, "每周");
   页.handleKey("enter", app);
   assert.equal(app.详情, null);
   const 起序 = app.选中;
   页.handleKey("down", app);
-  assert.equal(app.选中, (起序 + 1) % app.总览.明细.length);
+  assert.equal(app.选中, (起序 + 1) % 7, "周页 ↓ 应在真实+占位7行可选行内移动");
   assert.equal(app.详情, null);
   页.handleKey("f5", app);
   assert.equal(app.提示, "");

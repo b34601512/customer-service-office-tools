@@ -154,7 +154,8 @@ test("删13详情页：首页渲染数字格与说明细项，选中行指金山
   assert.equal(app2.详情, null);
   const 起序 = app2.选中;
   页.handleKey("down", app2);
-  assert.equal(app2.选中, (起序 + 1) % app2.总览.明细.length);
+  // v2 三分类：↓ 回绕按本页（每日）项数，全量项数已含每周 17、不再作回绕分母
+  assert.equal(app2.选中, (起序 + 1) % require("../tui/读巡检单").按频次(app2.总览, "每日").明细.length);
   assert.equal(app2.详情, null);
   页.handleKey("f5", app2);
   assert.equal(app2.提示, "");

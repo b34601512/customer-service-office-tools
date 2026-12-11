@@ -181,6 +181,20 @@ function 格式化时钟(ms) {
   return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
+// 总看板首页「最后跑日期」唯一格式化处（2026-12-10 v2 老板令：只记年月日，不显示相对时间）：
+//   取数沿用本文件既有来源——检测判据产物最新 mtime（取数据时间Ms），这里只截日期部分。
+//   没跑过（0/非法）一律「—」，不猜日期。时区与格式化时钟一致用本机本地时区。
+function 格式化日期(ms) {
+  if (!Number.isFinite(ms) || ms <= 0) return "—";
+  const d = new Date(ms);
+  const p = (v) => String(v).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+function 取最后跑日期(编号, 备选时间) {
+  return 格式化日期(取数据时间Ms(编号, 备选时间));
+}
+
 function 格式化年龄(秒, 简短 = false) {
   if (!Number.isFinite(秒) || 秒 < 0) return 简短 ? "未采集" : "暂无";
   if (秒 < 60) return `${Math.floor(秒)}${简短 ? "秒前" : " 秒前"}`;
@@ -243,11 +257,12 @@ function 渲染新鲜度条(编号, 备选时间, 宽 = 16, nowMs = Date.now(), 
 }
 
 function 渲染清单格(编号, nowMs = Date.now(), 文件路径) {
+  // v2（2026-12-10 老板令）：首页只显示「最后跑日期 YYYY-MM-DD」，不再显示「几秒前/几分前」相对提示，
+  //   也不拼自动刷新周期后缀（自动跑已摘除，见总巡检TUI.js）。颜色仍按既有过期阈值取（显示口径不变）。
   const s = 算新鲜度(编号, null, nowMs, 文件路径);
-  const 自动后缀 = s.autoRefreshSeconds > 0 ? ` /${格式化间隔(s.autoRefreshSeconds)}` : "";
   return {
-    文: `${s.shortAgeText}${自动后缀}`,
-    对齐: "right",
+    文: 格式化日期(s.lastUpdatedMs),
+    对齐: "center",
     色: s.color,
   };
 }
@@ -316,6 +331,8 @@ module.exports = {
   取项配置,
   设自动刷新,
   取数据时间Ms,
+  格式化日期,
+  取最后跑日期,
   算新鲜度,
   渲染新鲜度条,
   渲染清单格,
