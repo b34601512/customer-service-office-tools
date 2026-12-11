@@ -44,7 +44,7 @@ if (!fs.existsSync(任务文件)) {
 
 // ── 工具层闸门：开新 TUI 窗必须有黎路遥的许可，光靠文档记不住（2026-11-26 13:2x 他令）──
 // 为什么要卡在工具里：曲非烟那扇任务窗被他手动关了，活断在半路、回执没落地。
-// 默认正路是子代理（`node 工具/子代理.cjs --起 …`）：不需要许可、不开窗、不占监听窗。
+// 默认正路是子代理（`node "D:/硅基公司/共享/子代理/子代理.cjs" --起 …`）：不需要许可、不开窗、不占监听窗。
 // 只有 --只查窗 / --看 这类只读动作放行；真开窗走 工具/开窗闸.cjs 校验口令。
 if (!process.argv.includes('--只查窗') && !process.argv.includes('--看')) {
   const 闸 = require('child_process').spawnSync(
@@ -58,7 +58,7 @@ if (!process.argv.includes('--只查窗') && !process.argv.includes('--看')) {
     console.error('');
     console.error('✗ 没开窗、没派活。要开这扇窗，让他给口令：');
     console.error(`  node 工具/开窗闸.cjs --发许可 --用途 "开任务窗：${path.basename(任务文件)} → ${目录原文}" --密码 <口令>`);
-    console.error('  或改走子代理： node 工具/子代理.cjs --起 --任务文件 "' + 任务文件 + '" --目录 "' + 目录原文 + '"');
+    console.error('  或改走子代理： node "D:/硅基公司/共享/子代理/子代理.cjs" --起 --任务文件 "' + 任务文件 + '" --目录 "' + 目录原文 + '"');
     process.exit(3);
   }
 }
