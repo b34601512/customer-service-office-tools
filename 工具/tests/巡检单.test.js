@@ -214,6 +214,34 @@ test("真单子：每一项都得有产物或靠人核，产物只认四种写�
   assert.ok(文件们13.length >= 2, "#13 产物须 md/json 双备选");
   assert.ok(文件们13.every((f) => f.includes("{日期-}")), "#13 产物须带 {日期-} 占位，不许是常驻目录");
   assert.ok(文件们13.some((f) => f.endsWith(".md")) && 文件们13.some((f) => f.endsWith(".json")), "#13 产物须含 .md 与 .json 两条");
+  // #957（2026-12-11 老板令：补差表不发消息，只在总览标数量）：第 4 项验收只认总览数量，
+  //   产物须声明从证据读「待处理数」显示；数量字段只是显示配置，不算第二种产物写法（种类仍只认文件那一种）。
+  const 四 = 项们.find((x) => x.编号 === 4);
+  assert.ok(四, "第 4 项须在单子上");
+  assert.equal(四.验收, "总览显示待处理数量");
+  assert.equal(四.产物.数量字段, "待处理数");
+});
+
+test("核项 #957 补差表：证据 json 的待处理数拼进证据行（总览显示「待处理 N 条」）", () => {
+  const 根 = fs.mkdtempSync(path.join(os.tmpdir(), "巡检单-957-"));
+  try {
+    const 证据 = path.join(根, "04-补差表.json");
+    const 日 = 工具.本地日();
+    const 项 = { 编号: 4, 名: "补差表", 验收: "总览显示待处理数量", 产物: { 文件: 证据, 数量字段: "待处理数" } };
+    const 上下文 = { 日, 状态: { 日, 项: {} }, 进程错误: "", 取进程: () => [] };
+
+    fs.writeFileSync(证据, JSON.stringify({ 待处理数: 2, 待处理: [{ 行号: 509 }, { 行号: 507 }] }), "utf8");
+    const 有数 = 工具.核项(项, 上下文);
+    assert.equal(有数.态, "✔");
+    assert.match(有数.证据, /待处理 2 条/, "证据行必须带总览要显示的原文「待处理 2 条」");
+
+    fs.writeFileSync(证据, JSON.stringify({}), "utf8");
+    const 没数 = 工具.核项(项, 上下文);
+    assert.equal(没数.态, "✔", "数量读不到只如实写，不许把文件在的项判成未跑");
+    assert.match(没数.证据, /待处理数读不到/);
+  } finally {
+    fs.rmSync(根, { recursive: true, force: true });
+  }
 });
 
 test("核项 #13 口径：目录在但无今日检查文件 → ☐；今日文件在 → ✔", () => {
