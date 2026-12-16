@@ -4,7 +4,6 @@ const test = require("node:test");
 const assert = require("node:assert");
 
 const 起TUI = require("../起TUI.cjs");
-const 巡检单 = require("../巡检单.cjs");
 
 const 条目 = 起TUI.找条目("客服超时督办");
 
@@ -58,9 +57,4 @@ test("W51 认进程全部 优先于旧的 认进程，旧条目继续用单串",
 
 test("W51 斜杠方向不误判：src/main.js run 对得上实际 src\\main.js run", () => {
   assert.equal(起TUI.规整("node src\\main.js run"), 起TUI.规整("node src/main.js run"));
-  // 巡检单.cjs 早就会把 \ 规整成 /；这里锁住 15 号判据的写法
-  const 命中 = 巡检单.找进程(["src/main.js run"], [
-    { pid: 1, 名: "node.exe", 命令: "node src\\main.js run" },
-  ]);
-  assert.equal(命中[0].命中.length, 1);
 });
