@@ -58,6 +58,38 @@ test('firstPage：没传地址就返回第一张开着的页；一张都没有�
   assert.equal((await 引擎.firstPage(空, '')).url(), 'about:blank');
 });
 
+test('构造置前脚本：含端口精确匹配与 Win32 前台 API', () => {
+  const 脚本 = 引擎.构造置前脚本(9442);
+  assert.match(脚本, /--remote-debugging-port=' \+ \$port/);
+  assert.match(脚本, /ShowWindowAsync/);
+  assert.match(脚本, /SetForegroundWindow/);
+  assert.match(脚本, /BringWindowToTop/);
+  assert.match(脚本, /\$port = 9442/);
+  assert.equal(引擎.构造置前脚本(0), '');
+  assert.equal(引擎.构造置前脚本('abc'), '');
+});
+
+test('置前浏览器窗口：调 PowerShell 用 windowsHide 不弹黑窗；OK=true、NO/抛错=false', () => {
+  let 看到 = null;
+  const 真 = 引擎.置前浏览器窗口(9442, { 执行: (脚本, 选项) => { 看到 = { 脚本, 选项 }; return 'OK\r\n'; } });
+  assert.equal(真, true);
+  assert.equal(看到.选项.windowsHide, true, 'PowerShell 必须 windowsHide，不弹黑窗');
+  assert.match(看到.脚本, /\$port = 9442/);
+  assert.equal(引擎.置前浏览器窗口(9442, { 执行: () => 'NO\n' }), false);
+  assert.equal(引擎.置前浏览器窗口(9442, { 执行: () => { throw new Error('ps 挂了'); } }), false, '失败不抛错');
+  assert.equal(引擎.置前浏览器窗口(0), false, '非法端口直接 false');
+});
+
+test('firstPage：给了端口时复用页/新建页后都调置前', async () => {
+  const 调用 = [];
+  const 假置前 = (端口) => { 调用.push(端口); return true; };
+  const 老页 = 假页('https://example.com/a');
+  const context = { pages: () => [老页], newPage: async () => 假页('about:blank') };
+  await 引擎.firstPage(context, 'https://example.com/b', 9442, 假置前);
+  await 引擎.firstPage(context, 'https://other.example.org/x', 9442, 假置前);
+  assert.deepStrictEqual(调用, [9442, 9442], '复用已有页与新建页都要置前');
+});
+
 test('创建：不传 chromium 直接报错（避免各项目壳里忘注入）', () => {
   assert.throws(() => 引擎.创建({ log: () => {} }), /需要传 chromium/);
 });

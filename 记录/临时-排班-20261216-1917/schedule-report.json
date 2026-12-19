@@ -1,0 +1,143 @@
+{
+  "网址": "https://www.kdocs.cn/l/cga7jWGHxzkp",
+  "页面标题": "2026年【排班】表-客服部",
+  "日期": "2026-12-16",
+  "工作表": "2026年12月",
+  "矩阵行数": 46,
+  "矩阵列数": 57,
+  "已用区域偏移": {
+    "rowFrom": 0,
+    "colFrom": 0
+  },
+  "背景色可读取": true,
+  "背景色错误": "",
+  "当日有色单元格数": 5,
+  "当日有色人员": [
+    {
+      "姓名": "麦某某",
+      "分组": "",
+      "班次": "晚班",
+      "原始班次": "晚",
+      "底色": "#E2F0D9"
+    },
+    {
+      "姓名": "叶某某",
+      "分组": "",
+      "班次": "休息",
+      "原始班次": "",
+      "底色": "#DEEBF7"
+    },
+    {
+      "姓名": "刘某某",
+      "分组": "",
+      "班次": "早班",
+      "原始班次": "早",
+      "底色": "#E2F0D9"
+    },
+    {
+      "姓名": "柯某某",
+      "分组": "",
+      "班次": "休息",
+      "原始班次": "",
+      "底色": "#FFFF00"
+    },
+    {
+      "姓名": "邓某某",
+      "分组": "",
+      "班次": "晚班",
+      "原始班次": "晚",
+      "底色": "#BDD7EE"
+    }
+  ],
+  "当日班次映射": {
+    "韩某某": {
+      "employeeName": "韩某某",
+      "group": "售前",
+      "rawShift": "",
+      "normalizedShift": "休息",
+      "backgroundColor": "",
+      "hasBackgroundColor": false
+    },
+    "麦某某": {
+      "employeeName": "麦某某",
+      "group": "",
+      "rawShift": "晚",
+      "normalizedShift": "晚班",
+      "backgroundColor": "#E2F0D9",
+      "hasBackgroundColor": true
+    },
+    "叶某某": {
+      "employeeName": "叶某某",
+      "group": "",
+      "rawShift": "",
+      "normalizedShift": "休息",
+      "backgroundColor": "#DEEBF7",
+      "hasBackgroundColor": true
+    },
+    "徐某某": {
+      "employeeName": "徐某某",
+      "group": "",
+      "rawShift": "早",
+      "normalizedShift": "早班",
+      "backgroundColor": "",
+      "hasBackgroundColor": false
+    },
+    "刘某某": {
+      "employeeName": "刘某某",
+      "group": "",
+      "rawShift": "早",
+      "normalizedShift": "早班",
+      "backgroundColor": "#E2F0D9",
+      "hasBackgroundColor": true
+    },
+    "李某某": {
+      "employeeName": "李某某",
+      "group": "售后",
+      "rawShift": "早",
+      "normalizedShift": "早班",
+      "backgroundColor": "",
+      "hasBackgroundColor": false
+    },
+    "缪某某": {
+      "employeeName": "缪某某",
+      "group": "",
+      "rawShift": "晚",
+      "normalizedShift": "晚班",
+      "backgroundColor": "",
+      "hasBackgroundColor": false
+    },
+    "柯某某": {
+      "employeeName": "柯某某",
+      "group": "",
+      "rawShift": "",
+      "normalizedShift": "休息",
+      "backgroundColor": "#FFFF00",
+      "hasBackgroundColor": true
+    },
+    "邓某某": {
+      "employeeName": "邓某某",
+      "group": "",
+      "rawShift": "晚",
+      "normalizedShift": "晚班",
+      "backgroundColor": "#BDD7EE",
+      "hasBackgroundColor": true
+    },
+    "陈某某": {
+      "employeeName": "陈某某",
+      "group": "",
+      "rawShift": "早",
+      "normalizedShift": "早班",
+      "backgroundColor": "",
+      "hasBackgroundColor": false
+    }
+  },
+  "非休息人员表": [
+    "麦某某() 晚班 底色=#E2F0D9",
+    "徐某某() 早班 底色=无",
+    "刘某某() 早班 底色=#E2F0D9",
+    "李某某(售后) 早班 底色=无",
+    "缪某某() 晚班 底色=无",
+    "邓某某() 晚班 底色=#BDD7EE",
+    "陈某某() 早班 底色=无"
+  ]
+}

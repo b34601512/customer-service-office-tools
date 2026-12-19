@@ -99,20 +99,94 @@ function killChromeHoldingProfile(profileDir) {
   }
 }
 
+// 构造「把指定调试端口对应的 Chrome/Edge 主窗口置前」的 PowerShell 脚本（纯函数，便于单测）。
+// 为什么不用 page.bringToFront：那只切浏览器内部标签，窗口若被最小化/被别的程序盖住，人还是看不见验证码。
+// 这里用 Win32 API（ShowWindowAsync/SetForegroundWindow/BringWindowToTop）操作真实前景窗口；
+// 按命令行里的 --remote-debugging-port=<端口> 精确定位进程，不碰用户自己的浏览器。
+function 构造置前脚本(port) {
+  const 端口 = Number(port);
+  if (!Number.isFinite(端口) || 端口 <= 0) return "";
+  return [
+    "$ErrorActionPreference = 'SilentlyContinue'",
+    "Add-Type -TypeDefinition @'",
+    "using System;",
+    "using System.Runtime.InteropServices;",
+    "public static class Win32Front {",
+    "  [DllImport(\"user32.dll\")] public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);",
+    "  [DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);",
+    "  [DllImport(\"user32.dll\")] public static extern bool SetForegroundWindow(IntPtr hWnd);",
+    "  [DllImport(\"user32.dll\")] public static extern bool BringWindowToTop(IntPtr hWnd);",
+    "  [DllImport(\"user32.dll\")] public static extern bool IsIconic(IntPtr hWnd);",
+    "  [DllImport(\"user32.dll\")] public static extern IntPtr GetForegroundWindow();",
+    "  [DllImport(\"user32.dll\")] public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);",
+    "  [DllImport(\"user32.dll\")] public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);",
+    "  [DllImport(\"kernel32.dll\")] public static extern uint GetCurrentThreadId();",
+    "  public static bool BringToFront(IntPtr hWnd) {",
+    "    if (IsIconic(hWnd)) ShowWindow(hWnd, 9);",
+    "    ShowWindowAsync(hWnd, 9);",
+    "    BringWindowToTop(hWnd);",
+    "    uint pid;",
+    "    uint fgThread = GetWindowThreadProcessId(GetForegroundWindow(), out pid);",
+    "    uint cur = GetCurrentThreadId();",
+    "    bool attached = false;",
+    "    if (fgThread != cur) attached = AttachThreadInput(fgThread, cur, true);",
+    "    bool ok = SetForegroundWindow(hWnd);",
+    "    if (attached) AttachThreadInput(fgThread, cur, false);",
+    "    return ok;",
+    "  }",
+    "}",
+    "'@",
+    `$port = ${端口}`,
+    "try {",
+    "  $pids = @(Get-CimInstance Win32_Process -Filter \"Name='chrome.exe' OR Name='msedge.exe'\" | Where-Object { $_.CommandLine -match ('--remote-debugging-port=' + $port + '(\\s|$)') } | Select-Object -ExpandProperty ProcessId)",
+    "  if (-not $pids -or $pids.Count -eq 0) { Write-Output 'NO'; exit 0 }",
+    "  $procs = @(Get-Process -Name chrome,msedge -ErrorAction SilentlyContinue | Where-Object { $pids -contains $_.Id -and $_.MainWindowHandle -ne 0 })",
+    "  if ($procs.Count -eq 0) { Write-Output 'NO'; exit 0 }",
+    "  foreach ($p in $procs) { [void][Win32Front]::BringToFront($p.MainWindowHandle) }",
+    "  Write-Output 'OK'",
+    "} catch { Write-Output 'NO' }",
+  ].join("\n");
+}
+
+// 把该店铺调试端口对应的浏览器主窗口带到真实 Windows 前台。失败返回 false，绝不抛错。
+// 依赖可注入（依赖.执行）便于本地单测，不真起 PowerShell。
+function 置前浏览器窗口(port, 依赖 = {}) {
+  const 端口 = Number(port);
+  if (!Number.isFinite(端口) || 端口 <= 0) return false;
+  const 脚本 = 构造置前脚本(端口);
+  if (!脚本) return false;
+  const 执行 = 依赖.执行 || ((s, 选项) => execFileSync("powershell.exe", ["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", s], 选项));
+  try {
+    const 出 = 执行(脚本, { encoding: "utf8", timeout: 20000, windowsHide: true, stdio: ["ignore", "pipe", "ignore"] });
+    const 行 = String(出 || "").trim().split(/\r?\n/).filter(Boolean);
+    return 行.length > 0 && 行[行.length - 1].trim() === "OK";
+  } catch (error) {
+    return false;
+  }
+}
+
 // 取一张页面：优先复用已开的同域页，否则开新页；避免每次都堆新标签。
-async function firstPage(context, targetUrl) {
+// 给了端口时顺手把真实窗口置前（复用/新建都置前）；不传端口保持老行为（兼容既有调用与单测）。
+async function firstPage(context, targetUrl, port, 置前函数 = 置前浏览器窗口) {
+  const 置前 = () => { if (port) { try { return 置前函数(port); } catch (error) { return false; } } return false; };
   const pages = context.pages().filter((page) => !page.isClosed());
-  if (!targetUrl) return pages[0] || await context.newPage();
+  if (!targetUrl) {
+    const page = pages[0] || await context.newPage();
+    置前();
+    return page;
+  }
   const host = (() => { try { return new URL(targetUrl).host; } catch (error) { return ""; } })();
   const sameHost = pages.find((page) => { try { return new URL(page.url()).host === host && host; } catch (error) { return false; } });
   if (sameHost) {
     await sameHost.goto(targetUrl, { waitUntil: "domcontentloaded" }).catch(() => {});
     await sameHost.bringToFront().catch(() => {});
+    置前();
     return sameHost;
   }
   const page = await context.newPage();
   await page.goto(targetUrl, { waitUntil: "domcontentloaded" }).catch(() => {});
   await page.bringToFront().catch(() => {});
+  置前();
   return page;
 }
 
@@ -144,6 +218,7 @@ function 创建({ log = () => {}, chromium } = {}) {
       return null;
     }
     log("浏览器", "会话", "已附着已有窗口（不重启、不动登录态）", `port=${port} profile=${path.basename(profileDir)}`);
+    if (置前浏览器窗口(port)) log("浏览器", "窗口", "已置前到前台", `port=${port}`);
     return {
       browser,
       context,
@@ -160,8 +235,10 @@ function 创建({ log = () => {}, chromium } = {}) {
     const attached = await attachStoreBrowser({ profileDir, port: debugPort });
     if (attached) {
       if (targetUrl) {
-        const page = await firstPage(attached.context, targetUrl);
+        const page = await firstPage(attached.context, targetUrl, port);
         attached.page = page;
+      } else {
+        置前浏览器窗口(port);
       }
       return attached;
     }
@@ -194,7 +271,8 @@ function 创建({ log = () => {}, chromium } = {}) {
     const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`);
     const context = browser.contexts()[0];
     log("浏览器", "会话", "已拉起受控浏览器", `pid=${child.pid} port=${port} profile=${path.basename(profileDir)}`);
-    const page = await firstPage(context, targetUrl);
+    const page = await firstPage(context, targetUrl, port);
+    if (置前浏览器窗口(port)) log("浏览器", "窗口", "已置前到前台", `port=${port}`);
     return {
       browser,
       context,
@@ -221,6 +299,7 @@ function 创建({ log = () => {}, chromium } = {}) {
     resolveBrowserPath,
     portUsesProfileDir,
     firstPage,
+    置前浏览器窗口,
     sleep
   };
 }
@@ -234,5 +313,7 @@ module.exports = {
   resolveBrowserPath,
   portUsesProfileDir,
   acquireDebugPort,
-  firstPage
+  firstPage,
+  构造置前脚本,
+  置前浏览器窗口
 };
