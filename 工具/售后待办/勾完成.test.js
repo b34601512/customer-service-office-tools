@@ -214,6 +214,21 @@ test('记录号勾完成：正文没有订单号也能更新，且只改是否�
   assert.deepEqual(请求.records, [{ record_id: 'EKF9kn', values: { 是否完成: true } }]);
 });
 
+test('按订单号勾完成：单号在「订单号」列、正文不含单号也能命中（#1207）', () => {
+  const 列记录 = {
+    record_id: 'rec-col',
+    values: {
+      待办事项: [{ type: 'text', text: '发票登记已完成，请人工检查' }],
+      订单号: [{ type: 'text', text: `其他单号，${订单号}` }],
+      负责人: [{ userId: 'u-test', userName: '测试负责人' }],
+      是否完成: false,
+    },
+  };
+  const 命中 = 找唯一工单([列记录], 订单号);
+  assert.equal(命中.record_id, 'rec-col');
+  assert.throws(() => 找唯一工单([列记录], '20261130002'), /匹配到 0 条/);
+});
+
 test('记录号干跑：只定位，不更新', () => {
   let 写次数 = 0;
   const r = 勾完成({ 记录号: 'EKF9kn', 干跑: true }, {

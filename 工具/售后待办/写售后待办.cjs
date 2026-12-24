@@ -16,6 +16,7 @@
 const { execFileSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
+const { 整理正文 } = require('./售后待办整理规则');
 
 // 值班/排班**口径统一在 28号 项目**（用户 2026-09-30：「专门讲安排工作、看排班表…统一迁移到这里来」）：
 // 本条只负责“照着 28号 的结论派人”，不再自己维护值班名单/排班表链接。
@@ -89,6 +90,18 @@ function 解析参数(argv) {
     else if (a === '--群') out.群 = String(argv[++i] || '').trim();
     else if (a === '--理由') out.理由 = String(argv[++i] || '').trim();
     else if (a === '--例外') out.例外 = String(argv[++i] || '').trim();
+    else if (a === '--订单号') {
+      if (out.订单号) throw new Error('--订单号 只能给一次');
+      const 值 = String(argv[++i] ?? '').trim();
+      if (!值 || 值.startsWith('--')) throw new Error('--订单号 后面要有单号');
+      out.订单号 = 值;
+    }
+    else if (a === '--店铺') {
+      if (out.店铺) throw new Error('--店铺 只能给一次');
+      const 值 = String(argv[++i] ?? '').trim();
+      if (!值 || 值.startsWith('--')) throw new Error('--店铺 后面要有店名');
+      out.店铺 = 值;
+    }
     else if (a === '--人' || a === '--私聊') {
       throw new Error('不给客服私聊：客服通知只走「工单+群里@当班人」（黎路遥 2026-11-17）。要去掉 --人/--私聊 这个入口。');
     }
@@ -114,7 +127,7 @@ function 发群提醒({ 群, 负责人, content, deadline, 理由, 例外 }) {
   }
 }
 
-function 构造记录({ content, ownerId, ownerName, deadline, 优先级 }) {
+function 构造记录({ content, ownerId, ownerName, deadline, 优先级, 订单号, 店铺 }) {
   // 2026-10-18 惨案（焦宛儿报，29 号实测同一坑）：只传 --owner 不传 --owner-name 时，
   // 以前会落成「售后」两个字——表里看上去像派了人、实际不是真人名（微信里也 @ 不到）。
   // 现在：给了 userId 但没给名字，宁可抛错不静默编个假名（宁可停下问人，不许猜）。
@@ -127,18 +140,33 @@ function 构造记录({ content, ownerId, ownerName, deadline, 优先级 }) {
   // 所以默认改成「查 28号 排班表的此刻值班人」；挑不到就硬报错，不给任何人发。
   if (!ownerId || !ownerName) throw new Error('内部错误：没定下负责人，不许写表（不猜、不兜底）');
   const 负责人 = [{ userId: ownerId, userName: ownerName }];
-  return {
-    values: {
-      优先级: [优先级选项[优先级] || 优先级选项['一般']],
-      待办事项: [{ type: 'text', text: content }],
-      截止时间: deadline || new Date(Date.now() + 86400000).toISOString().slice(0, 10) + ' 00:00:00',
-      是否完成: false,
-      负责人,
-    },
+  // 2026-12-22 #1207（老板令）：按列填——订单号/店铺进对应列，待办事项里不重复写。
+  // 传了 --订单号/--店铺 用传入值；正文里还藏着单号/店名也自动拆进列并从正文去掉
+  // （旧调用方没改完也不会继续把单号/店名写进一列，程序层兜住）。
+  const 整理 = 整理正文({ 正文: content, 订单号, 店铺 });
+  const values = {
+    优先级: [优先级选项[优先级] || 优先级选项['一般']],
+    待办事项: [{ type: 'text', text: 整理.待办事项 }],
+    截止时间: deadline || new Date(Date.now() + 86400000).toISOString().slice(0, 10) + ' 00:00:00',
+    是否完成: false,
+    负责人,
   };
+  if (整理.订单号) values.订单号 = [{ type: 'text', text: 整理.订单号 }];
+  if (整理.店铺) values.店铺 = [{ type: 'text', text: 整理.店铺 }];
+  return { values }; 
 }
 
-function 写({ content, ownerId: 入参Id, ownerName: 入参名, deadline, 优先级, dryRun, at }) {
+/** 从回读记录里取某列文本（表里文本列形状是 [{ type:'text', text:'…' }]；也兼容字符串）。 */
+function 取列文本(记录, 列名) {
+  const v = 记录 && 记录.values ? 记录.values[列名] : undefined;
+  if (v == null) return '';
+  if (typeof v === 'string') return v;
+  if (Array.isArray(v)) return v.map((x) => (x && (x.text ?? '')) || '').join('');
+  if (typeof v === 'object') return String(v.text ?? v.Text ?? '');
+  return String(v);
+}
+
+function 写({ content, ownerId: 入参Id, ownerName: 入参名, deadline, 优先级, dryRun, at, 订单号, 店铺 }) {
   if (!入参Id && 入参名) throw new Error('只给 --owner-name 不给 --owner（userid）派不了人；不知道 userid 就什么 owner 都别传，工具自己查值班');
   // **默认就是查值班**（黎路遥 2026-11-05 定：一个命令调完，人由工具自己定）：
   // 不传 --owner 与传 --owner auto 完全等价；以前那种「不传就默默给组长李某某」已拆。
@@ -156,12 +184,15 @@ function 写({ content, ownerId: 入参Id, ownerName: 入参名, deadline, 优�
     判定理由 = 值班.理由 || '';
   }
   const 正文 = 来源 === '显式指定' ? content : content + 派单说明(ownerName, 来源);
-  const rec = 构造记录({ content: 正文, ownerId, ownerName, deadline, 优先级 });
+  const rec = 构造记录({ content: 正文, ownerId, ownerName, deadline, 优先级, 订单号, 店铺 });
+  const 期望单号 = 取列文本(rec, '订单号');
+  const 期望店铺 = 取列文本(rec, '店铺');
+  const 期望正文 = 取列文本(rec, '待办事项');
   const { docid } = 读表配置();
   const args = ['smartsheet', 'records', 'add', '--docid', docid, '--sheet-title', SHEET, '--records', JSON.stringify([rec])];
-  if (dryRun) return { dryRun: true, 负责人: ownerName, 负责人来源: 来源, 判定理由, 判定时刻: at || '现在', 正文, args, rec };
+  if (dryRun) return { dryRun: true, 负责人: ownerName, 负责人来源: 来源, 判定理由, 判定时刻: at || '现在', 正文: 期望正文, args, rec };
   const out = execFileSync(process.execPath, [WECOM, ...args], { encoding: 'utf8', maxBuffer: 20 * 1024 * 1024 });
-  const key = 正文.slice(0, 20);
+  const key = 期望正文.slice(0, 20);
   const 新行id = (out.match(/"record_id"\s*:\s*"([^"]+)"/) || [])[1] || null;
 
   // 回读：1000 条一页往后翻，优先认「新行 id」、拿不到 id 才用正文前 20 字兜底。
@@ -170,22 +201,60 @@ function 写({ content, ownerId: 入参Id, ownerName: 入参名, deadline, 优�
   let hit = false;
   let 方式 = null;
   let 扫了 = 0;
+  let 命中记录 = null;
   for (let 页 = 0; 页 < 5 && !hit; 页++) {
     const back = execFileSync(process.execPath, [WECOM, 'smartsheet', 'records', 'list', '--docid', docid, '--sheet-title', SHEET, '--limit', '1000', '--start', String(页 * 1000)], { encoding: 'utf8', maxBuffer: 60 * 1024 * 1024 });
+    let 批 = [];
+    try { const j = JSON.parse(back); 批 = j.records || j.data || []; } catch { 批 = []; }
     const 行数 = (back.match(/"record_id"/g) || []).length;
     扫了 += 行数;
-    if (新行id ? back.includes(新行id) : back.includes(key)) { hit = true; 方式 = 新行id ? '记录id' : '正文前20字'; }
+    if (新行id ? back.includes(新行id) : back.includes(key)) {
+      hit = true; 方式 = 新行id ? '记录id' : '正文前20字';
+      命中记录 = 新行id
+        ? (批.find((r) => r && r.record_id === 新行id) || null)
+        : (批.find((r) => 取列文本(r, '待办事项').includes(key)) || null);
+    }
     if (行数 < 1000) break; // 最后一页
   }
-  return { ok: true, 负责人: ownerName, 负责人来源: 来源, 判定理由, 判定时刻: at || '现在', 回读命中: hit, 命中方式: 方式, 扫了行数: 扫了, 新行id, 关键词: key, 原始响应长度: out.length };
+  // #1206/#1207：订单号/店铺（传入或从正文自动拆出）与正文都按 record_id 回读逐字核对。
+  const 传了订单号 = Boolean(期望单号);
+  const 传了店铺 = Boolean(期望店铺);
+  const 需字段核对 = Boolean(传了订单号 || 传了店铺);
+  let 字段核对 = null;
+  if (需字段核对) {
+    const 回读订单号 = 取列文本(命中记录, '订单号');
+    const 回读店铺 = 取列文本(命中记录, '店铺');
+    const 回读正文 = 取列文本(命中记录, '待办事项');
+    const 列一致 = Boolean(命中记录)
+      && (!传了订单号 || 回读订单号 === 期望单号)
+      && (!传了店铺 || 回读店铺 === 期望店铺);
+    const 正文一致 = Boolean(命中记录) && 回读正文 === 期望正文;
+    const 一致 = 列一致 && 正文一致;
+    字段核对 = {
+      ok: 一致,
+      ...(传了订单号 ? { 订单号: 回读订单号 } : {}),
+      ...(传了店铺 ? { 店铺: 回读店铺 } : {}),
+      正文回读一致: 正文一致,
+      字段回读一致: 一致,
+    };
+  }
+  return {
+    ok: 字段核对 ? 字段核对.ok : true,
+    ...(字段核对 && 传了订单号 ? { 订单号: 字段核对.订单号 } : {}),
+    ...(字段核对 && 传了店铺 ? { 店铺: 字段核对.店铺 } : {}),
+    ...(字段核对 ? { 字段回读一致: 字段核对.字段回读一致, 正文回读一致: 字段核对.正文回读一致 } : {}),
+    负责人: ownerName, 负责人来源: 来源, 判定理由, 判定时刻: at || '现在',
+    回读命中: hit, 命中方式: 方式, 扫了行数: 扫了, 新行id, 关键词: key, 原始响应长度: out.length,
+  };
 }
 
 if (require.main === module) {
   try {
     const 参 = 解析参数(process.argv.slice(2));
     const r = 写(参);
-    console.log(JSON.stringify({ ...r, args: undefined, rec: r.rec }, null, 1).slice(0, 900));
-    if (r.ok && !r.回读命中) process.exitCode = 3;
+    console.log(JSON.stringify({ ...r, args: undefined, rec: r.rec }, null, 1).slice(0, 1600));
+    // 回读未命中或订单号/店铺字段不一致：照旧失败口径 exitCode 3（不一致时 ok:false，不接着发群）
+    if (r.回读命中 === false || r.字段回读一致 === false) process.exitCode = 3;
     // 工单落盘后才发群；表没写进就不发（不假装已通知）
     if (r.ok && !参.dryRun) {
       const 群 = 发群提醒({
@@ -203,4 +272,4 @@ if (require.main === module) {
     process.exitCode = 2;
   }
 }
-module.exports = { 解析参数, 构造记录, 派单说明, 读此刻值班, 读表配置, 值班库, 排班库, SHEET };
+module.exports = { 解析参数, 构造记录, 取列文本, 派单说明, 读此刻值班, 读表配置, 值班库, 排班库, 整理正文, SHEET };
